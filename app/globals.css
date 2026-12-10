@@ -3470,3 +3470,18 @@ html {
   z-index: 2147483000;
   pointer-events: none;
 }
+
+/* Achievements: the turning trophy (components/achievements/trophy-scene). */
+.trophy-wrap {
+  width: 11.5rem;
+  padding: var(--space-2) var(--space-1);
+  /* A small dark display case: the gold reads the same in both themes. */
+  border: 1px solid color-mix(in srgb, var(--tone-amber) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: radial-gradient(ellipse at 50% 35%, #2a2013, #0d0c0a 70%);
+}
+
+.trophy-art {
+  border: 0;
+  background: transparent;
+}

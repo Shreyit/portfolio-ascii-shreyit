@@ -23,9 +23,9 @@
 
 .trophy {
   margin: 0;
-  color: var(--tone-amber);
-  font-size: var(--text-lg);
-  line-height: 1.15;
+  color: #ffd36b;
+  font-size: 0.66rem;
+  line-height: 1.2;
 }
 
 .body {
