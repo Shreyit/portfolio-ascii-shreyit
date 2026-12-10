@@ -95,7 +95,7 @@ export function AsciiCanvas({
     let swapped = false;
 
     // Pointer position in grid cells, shared with the scene each frame.
-    const pointer: PointerInput = { x: 0, y: 0, active: false };
+    const pointer: PointerInput = { x: 0, y: 0, active: false, down: false };
     const onPointerMove = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -105,9 +105,20 @@ export function AsciiCanvas({
     };
     const onPointerLeave = () => {
       pointer.active = false;
+      pointer.down = false;
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      onPointerMove(event);
+      pointer.down = true;
+    };
+    const onPointerUp = () => {
+      pointer.down = false;
     };
     figure.addEventListener("pointermove", onPointerMove);
     figure.addEventListener("pointerleave", onPointerLeave);
+    figure.addEventListener("pointerdown", onPointerDown);
+    figure.addEventListener("pointerup", onPointerUp);
+    figure.addEventListener("pointercancel", onPointerUp);
 
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -239,6 +250,9 @@ export function AsciiCanvas({
       media.removeEventListener("change", onMediaChange);
       figure.removeEventListener("pointermove", onPointerMove);
       figure.removeEventListener("pointerleave", onPointerLeave);
+      figure.removeEventListener("pointerdown", onPointerDown);
+      figure.removeEventListener("pointerup", onPointerUp);
+      figure.removeEventListener("pointercancel", onPointerUp);
       cancelAnimationFrame(resizeFrame);
       resizeObserver?.disconnect();
       resizeObserver = null;

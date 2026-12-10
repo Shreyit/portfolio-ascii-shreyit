@@ -8,6 +8,7 @@ import { MapSection } from "@/components/map/MapSection";
 import { MlSection } from "@/components/ml/MlSection";
 import { SkillsSection } from "@/components/console/SkillsSection";
 import { ResearchSection } from "@/components/research/ResearchSection";
+import { ScenesSection } from "@/components/scenes/ScenesSection";
 import { SqlSection } from "@/components/sql/SqlSection";
 import { Terminal } from "@/components/terminal/Terminal";
 import { runCommand } from "@/components/terminal/commands";
@@ -62,6 +63,8 @@ export default function Home() {
       </div>
 
       <Terminal data={terminalData} intro={intro} />
+
+      <ScenesSection />
 
       <ResearchSection />
 

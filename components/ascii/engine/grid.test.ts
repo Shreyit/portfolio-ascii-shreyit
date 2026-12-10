@@ -5,7 +5,18 @@ describe("AsciiGrid", () => {
   it("sets and gets a cell", () => {
     const grid = new AsciiGrid(4, 2);
     grid.set(1, 1, "A", 2);
-    expect(grid.get(1, 1)).toEqual({ char: "A", color: 2 });
+    expect(grid.get(1, 1)).toEqual({ char: "A", color: 2, bg: 0 });
+  });
+
+  it("tracks a background per cell and redraws when only it changes", () => {
+    const grid = new AsciiGrid(4, 2);
+    grid.set(0, 0, "A", 2);
+    grid.clearDirty();
+    grid.set(0, 0, "A", 2, 7);
+    expect(grid.dirtyCount).toBe(1);
+    expect(grid.get(0, 0)).toEqual({ char: "A", color: 2, bg: 7 });
+    grid.clear();
+    expect(grid.get(0, 0)?.bg).toBe(0);
   });
 
   it("is a no-op (and marks nothing dirty) when the cell is unchanged", () => {

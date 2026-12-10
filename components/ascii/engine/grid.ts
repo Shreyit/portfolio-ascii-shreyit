@@ -3,6 +3,8 @@ export class AsciiGrid {
   rows: number;
   chars: Uint16Array;
   colors: Uint8Array;
+  /** Background palette index per cell; 0 = none (the page background). */
+  bgs: Uint8Array;
   dirty: Uint8Array;
   dirtyCount = 0;
 
@@ -11,6 +13,7 @@ export class AsciiGrid {
     this.rows = rows;
     this.chars = new Uint16Array(cols * rows).fill(32); // 32 = space
     this.colors = new Uint8Array(cols * rows);
+    this.bgs = new Uint8Array(cols * rows);
     this.dirty = new Uint8Array(cols * rows);
     this.markAllDirty();
   }
@@ -19,13 +22,20 @@ export class AsciiGrid {
     return y * this.cols + x;
   }
 
-  set(x: number, y: number, char: string, color = 0): void {
+  set(x: number, y: number, char: string, color = 0, bg = 0): void {
     if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) {
       return;
     }
-    const i = this.index(x, y);
-    const code = char.charCodeAt(0);
-    if (this.chars[i] === code && this.colors[i] === color) {
+    this.setCode(y * this.cols + x, char.charCodeAt(0), color, bg);
+  }
+
+  /** Fast path for scenes that write every cell: index and char code. */
+  setCode(i: number, code: number, color = 0, bg = 0): void {
+    if (
+      this.chars[i] === code &&
+      this.colors[i] === color &&
+      this.bgs[i] === bg
+    ) {
       return; // unchanged — no dirty mark
     }
     if (this.dirty[i] === 0) {
@@ -33,10 +43,14 @@ export class AsciiGrid {
     }
     this.chars[i] = code;
     this.colors[i] = color;
+    this.bgs[i] = bg;
     this.dirty[i] = 1;
   }
 
-  get(x: number, y: number): { char: string; color: number } | null {
+  get(
+    x: number,
+    y: number,
+  ): { char: string; color: number; bg: number } | null {
     if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) {
       return null;
     }
@@ -44,6 +58,7 @@ export class AsciiGrid {
     return {
       char: String.fromCharCode(this.chars[i]!),
       color: this.colors[i]!,
+      bg: this.bgs[i]!,
     };
   }
 
@@ -56,7 +71,11 @@ export class AsciiGrid {
   fill(char: string, color = 0): void {
     const code = char.charCodeAt(0);
     for (let i = 0; i < this.chars.length; i += 1) {
-      if (this.chars[i] === code && this.colors[i] === color) {
+      if (
+        this.chars[i] === code &&
+        this.colors[i] === color &&
+        this.bgs[i] === 0
+      ) {
         continue;
       }
       if (this.dirty[i] === 0) {
@@ -64,6 +83,7 @@ export class AsciiGrid {
       }
       this.chars[i] = code;
       this.colors[i] = color;
+      this.bgs[i] = 0;
       this.dirty[i] = 1;
     }
   }
@@ -77,6 +97,7 @@ export class AsciiGrid {
     this.rows = rows;
     this.chars = new Uint16Array(cols * rows).fill(32);
     this.colors = new Uint8Array(cols * rows);
+    this.bgs = new Uint8Array(cols * rows);
     this.dirty = new Uint8Array(cols * rows);
     this.markAllDirty();
   }

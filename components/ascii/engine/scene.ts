@@ -5,6 +5,8 @@ export interface PointerInput {
   x: number;
   y: number;
   active: boolean;
+  /** A button or touch is held down over the scene. */
+  down?: boolean;
 }
 
 export interface AsciiScene {

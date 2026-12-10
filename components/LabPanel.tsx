@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import styles from "./LabPanel.module.css";
 
 interface LabPanelProps {
@@ -12,7 +12,12 @@ interface LabPanelProps {
   children: ReactNode;
   /** Optional links shown at the right of the title bar. */
   actions?: ReactNode;
+  /** Section hue: re-points --accent inside the panel (see --tone-*). */
+  tone?: Tone;
 }
+
+export type Tone =
+  "teal" | "amber" | "coral" | "sky" | "lime" | "rose" | "violet";
 
 export function LabPanel({
   id,
@@ -21,11 +26,16 @@ export function LabPanel({
   intro,
   children,
   actions,
+  tone,
 }: LabPanelProps) {
+  const style = tone
+    ? ({ "--accent": `var(--tone-${tone})` } as CSSProperties)
+    : undefined;
   return (
     <section
       className={`lab-section spot ${styles.panel}`}
       aria-labelledby={id}
+      style={style}
     >
       <div className={styles.bar}>
         <span className={styles.dot} aria-hidden="true" />

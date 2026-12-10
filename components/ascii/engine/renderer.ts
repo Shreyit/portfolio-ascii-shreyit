@@ -47,6 +47,7 @@ export class CanvasRenderer {
   // when nothing changed; comparing against this skips those redraws.
   private drawnChars: Uint16Array;
   private drawnColors: Uint8Array;
+  private drawnBgs: Uint8Array;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -57,6 +58,7 @@ export class CanvasRenderer {
     this.grid = grid;
     this.drawnChars = new Uint16Array(grid.cols * grid.rows).fill(0xffff);
     this.drawnColors = new Uint8Array(grid.cols * grid.rows);
+    this.drawnBgs = new Uint8Array(grid.cols * grid.rows);
     this.fontFamily = options.fontFamily;
     this.maxDpr = options.maxDpr ?? 2;
     this.transparent = options.transparent ?? false;
@@ -120,19 +122,30 @@ export class CanvasRenderer {
     if (!ctx || !layout || !palette) {
       return;
     }
-    const { chars, colors } = this.grid;
+    const { chars, colors, bgs } = this.grid;
 
     const drawnChars = this.drawnChars;
     const drawnColors = this.drawnColors;
+    const drawnBgs = this.drawnBgs;
     let drawn = 0;
     this.grid.forEachDirty((x, y, i) => {
-      if (drawnChars[i] === chars[i] && drawnColors[i] === colors[i]) return;
+      if (
+        drawnChars[i] === chars[i] &&
+        drawnColors[i] === colors[i] &&
+        drawnBgs[i] === bgs[i]
+      )
+        return;
       drawnChars[i] = chars[i]!;
       drawnColors[i] = colors[i]!;
+      drawnBgs[i] = bgs[i]!;
       drawn += 1;
       const [dx, dw] = cellSpan(x, layout.cellWidth);
       const [dy, dh] = cellSpan(y, layout.cellHeight);
-      if (this.transparent) {
+      const bg = bgs[i]!;
+      if (bg !== 0) {
+        ctx.fillStyle = palette.colors[bg] ?? palette.bg;
+        ctx.fillRect(dx, dy, dw, dh);
+      } else if (this.transparent) {
         ctx.clearRect(dx, dy, dw, dh);
       } else {
         ctx.fillStyle = palette.bg;

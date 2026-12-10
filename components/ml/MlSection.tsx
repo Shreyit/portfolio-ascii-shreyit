@@ -11,6 +11,7 @@ export function MlSection() {
     .repo;
   return (
     <LabPanel
+      tone="violet"
       actions={
         repo ? (
           <a className="lab-action" href={repo}>

@@ -130,6 +130,12 @@ export class GlyphAtlas {
       ctx.restore();
       return;
     }
+    const block = BLOCK_ELEMENTS[charCode];
+    if (block !== undefined) {
+      drawBlock(ctx, rect, block, o);
+      ctx.restore();
+      return;
+    }
     const box = BOX_DRAWING[charCode];
     if (box !== undefined) {
       drawBox(ctx, rect, box, o);
@@ -194,6 +200,51 @@ function drawBox(
   if (mask & RIGHT) ctx.fillRect(cx, cy, right - cx, t);
   if (mask & UP) ctx.fillRect(cx, rect.sy, t, cy + t - rect.sy);
   if (mask & DOWN) ctx.fillRect(cx, cy, t, bottom - cy);
+}
+
+const TL = 1;
+const TR = 2;
+const BL = 4;
+const BR = 8;
+
+/**
+ * Block elements as quadrant masks, painted as rectangles out to the slot
+ * edges so they tile without seams. With a cell background, `▀`/`▄` make
+ * each cell two square pixels (cells are 0.6 × 1.2 em).
+ */
+export const BLOCK_ELEMENTS: Record<number, number> = {
+  0x2580: TL | TR, // ▀
+  0x2584: BL | BR, // ▄
+  0x2588: TL | TR | BL | BR, // █
+  0x258c: TL | BL, // ▌
+  0x2590: TR | BR, // ▐
+  0x2596: BL, // ▖
+  0x2597: BR, // ▗
+  0x2598: TL, // ▘
+  0x2599: TL | BL | BR, // ▙
+  0x259a: TL | BR, // ▚
+  0x259b: TL | TR | BL, // ▛
+  0x259c: TL | TR | BR, // ▜
+  0x259d: TR, // ▝
+  0x259e: TR | BL, // ▞
+  0x259f: TR | BL | BR, // ▟
+};
+
+function drawBlock(
+  ctx: AtlasContext,
+  rect: GlyphRect,
+  mask: number,
+  o: AtlasOptions,
+): void {
+  const midX = Math.round(o.cellWidth / 2);
+  const midY = Math.round(o.cellHeight / 2);
+  const w = o.slotWidth;
+  const h = o.slotHeight;
+  if (mask & TL) ctx.fillRect(rect.sx, rect.sy, midX, midY);
+  if (mask & TR) ctx.fillRect(rect.sx + midX, rect.sy, w - midX, midY);
+  if (mask & BL) ctx.fillRect(rect.sx, rect.sy + midY, midX, h - midY);
+  if (mask & BR)
+    ctx.fillRect(rect.sx + midX, rect.sy + midY, w - midX, h - midY);
 }
 
 // Braille dot bits → (column, row) in the 2×4 cell grid (Unicode order).

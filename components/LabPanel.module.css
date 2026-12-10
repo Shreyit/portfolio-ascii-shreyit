@@ -26,7 +26,8 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent) 30%, transparent);
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -35,7 +36,15 @@
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 50%;
-  background: var(--border);
+  background: color-mix(in srgb, var(--tone-coral) 55%, var(--border));
+}
+
+.dot:nth-child(2) {
+  background: color-mix(in srgb, var(--tone-amber) 55%, var(--border));
+}
+
+.dot:nth-child(3) {
+  background: color-mix(in srgb, var(--tone-lime) 55%, var(--border));
 }
 
 .command {
@@ -63,7 +72,7 @@
   min-width: 0;
 }
 
-.panel:hover .dot:first-child,
-.panel:focus-within .dot:first-child {
-  background: var(--accent);
+.panel:hover .dot,
+.panel:focus-within .dot {
+  filter: brightness(1.35);
 }

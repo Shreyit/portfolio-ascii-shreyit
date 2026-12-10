@@ -18,6 +18,7 @@ export function SqlSection({ data }: { data: TerminalData }) {
 
   return (
     <LabPanel
+      tone="sky"
       id={HEADING_ID}
       title="SQL playground"
       command="~/labs/portfolio.sqlite"

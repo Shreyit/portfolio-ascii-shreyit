@@ -19,6 +19,7 @@ export function InfraSection() {
   const job = experience.find((e) => e.experience === "infra");
   return (
     <LabPanel
+      tone="coral"
       id={`${ID}-heading`}
       title="Infrastructure simulator"
       command="~/labs/aws-sim"

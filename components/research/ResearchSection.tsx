@@ -20,6 +20,7 @@ export function ResearchSection() {
   };
   return (
     <LabPanel
+      tone="lime"
       id={`${ID}-heading`}
       title="Research & fieldwork"
       command="~/research/fieldwork"
