@@ -46,6 +46,12 @@ interface AsciiCanvasProps {
    * simulation for it, which is too slow for the main thread).
    */
   placeholder?: string;
+  /**
+   * Keep the live canvas under prefers-reduced-motion instead of swapping
+   * in the static frame. The scene must then hold still on its own (draw
+   * only when its inputs change).
+   */
+  keepWhenReduced?: boolean;
 }
 
 const CELL_ASPECT = 0.6; // JetBrains Mono advance = 600/1000 em
@@ -64,6 +70,7 @@ export function AsciiCanvas({
   extraColors,
   localPalette = false,
   placeholder,
+  keepWhenReduced = false,
 }: AsciiCanvasProps) {
   // Static frame is computed with a plain grid — runs on the server and
   // works with no JS at all.
@@ -245,6 +252,9 @@ export function AsciiCanvas({
     };
 
     const onMediaChange = () => {
+      if (keepWhenReduced) {
+        return;
+      }
       if (media.matches) {
         stop();
       } else {
@@ -252,7 +262,7 @@ export function AsciiCanvas({
       }
     };
 
-    if (!media.matches) {
+    if (!media.matches || keepWhenReduced) {
       start();
     }
     media.addEventListener("change", onMediaChange);
@@ -276,7 +286,16 @@ export function AsciiCanvas({
       renderer = null;
       untrackStats();
     };
-  }, [scene, cols, rows, fps, transparent, extraColors, localPalette]);
+  }, [
+    scene,
+    cols,
+    rows,
+    fps,
+    transparent,
+    extraColors,
+    localPalette,
+    keepWhenReduced,
+  ]);
 
   const style = {
     "--ascii-cols": cols,

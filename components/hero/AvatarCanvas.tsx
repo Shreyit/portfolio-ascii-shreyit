@@ -2,52 +2,16 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { AsciiCanvas } from "@/components/ascii/AsciiCanvas";
-import { PaletteLut, type Bitmap } from "@/components/ascii/engine/image-modes";
-import { EXTRA_BASE } from "@/components/ascii/engine/palette";
 import { loadSound } from "@/lib/sound/lazy";
-import frames from "@/public/avatar/frames.json";
-import {
-  createAvatarScene,
-  type AvatarFrames,
-  type AvatarState,
-} from "./avatar-scene";
+import { AVATAR_PALETTE, loadFrames, loadedFrames } from "./avatar-frames";
+import { createAvatarScene, type AvatarState } from "./avatar-scene";
 import { PORTRAIT_LABEL, PORTRAIT_MIN_FONT_PX } from "./constants";
 
 // Same aspect as the server-rendered portrait it replaces (242 × 149).
 const COLS = 140;
 const ROWS = 86;
-const PALETTE: readonly string[] = frames.palette;
 
-let loaded: AvatarFrames | null = null;
-let loading: Promise<void> | null = null;
-
-async function decode(url: string): Promise<Bitmap> {
-  const blob = await (await fetch(url)).blob();
-  const image = await createImageBitmap(blob);
-  const canvas = new OffscreenCanvas(frames.width, frames.height);
-  const ctx = canvas.getContext("2d")!;
-  ctx.drawImage(image, 0, 0, frames.width, frames.height);
-  image.close();
-  return ctx.getImageData(0, 0, frames.width, frames.height);
-}
-
-/** Fetches and decodes every frame once (≈160 KB of WebP). */
-export function loadFrames(): Promise<void> {
-  loading ??= Promise.all(
-    frames.outfits.map((outfit) =>
-      Promise.all(
-        frames.angles.map((_, i) => decode(`/avatar/${outfit}-${i}.webp`)),
-      ),
-    ),
-  ).then((bitmaps) => {
-    loaded = {
-      frames: bitmaps,
-      lut: new PaletteLut(PALETTE, EXTRA_BASE),
-      aspect: frames.width / frames.height,
-    };
-  });
-  return loading;
-}
+export { loadFrames };
 
 /**
  * The hero avatar, live: turns toward the pointer, and steps through render
@@ -92,7 +56,7 @@ export default function AvatarCanvas() {
   }, []);
 
   const factory = useCallback(
-    () => createAvatarScene(state.current, () => loaded),
+    () => createAvatarScene(state.current, loadedFrames),
     [],
   );
 
@@ -113,7 +77,7 @@ export default function AvatarCanvas() {
         label={PORTRAIT_LABEL}
         className="portrait-art"
         transparent
-        extraColors={PALETTE}
+        extraColors={AVATAR_PALETTE}
         placeholder=""
       />
     </div>

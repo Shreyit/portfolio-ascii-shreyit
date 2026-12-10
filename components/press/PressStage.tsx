@@ -10,8 +10,16 @@ import {
   type CSSProperties,
   type FormEvent,
 } from "react";
-import { sound } from "@/lib/sound/engine";
+import { AsciiCanvas } from "@/components/ascii/AsciiCanvas";
+import { EXTRA_BASE } from "@/components/ascii/engine/palette";
+import { PaletteLut } from "@/components/ascii/engine/image-modes";
+import {
+  AVATAR_PALETTE,
+  loadAvatarBitmaps,
+} from "@/components/hero/avatar-frames";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
+import type { Sfx, SfxOptions } from "@/lib/sound/engine";
+import { loadedSound, loadSound, soundPreference } from "@/lib/sound/lazy";
 import styles from "./press.module.css";
 import {
   FALLBACK_ANSWER,
@@ -20,19 +28,23 @@ import {
   OPENING_LINE,
   PRESS_QA,
 } from "./qa";
+import { CROWD, INTERACTIVE, type Journalist } from "./crowd";
 import {
-  COLS,
-  CROWD,
-  INTERACTIVE,
-  NARROW_COLS,
-  ROWS,
-  WORDMARK_BOX,
-  compose,
-  confettiAt,
-  gridToHtml,
-  type Journalist,
-  type StageState,
-} from "./scene";
+  createPressScene,
+  createPressInput,
+  WORDMARK_CELLS,
+  type Feed,
+  type StageAvatar,
+} from "./stage-scene";
+import {
+  AVATAR_CROP,
+  STAGE_COLS,
+  STAGE_NARROW_COLS,
+  STAGE_ROWS,
+  type Box,
+} from "./stage-layout";
+import { stageColors } from "./stage-palette";
+import { bugText } from "./scene";
 import {
   ANSWER_WIDTH,
   QUESTION_WIDTH,
@@ -40,20 +52,13 @@ import {
   reveal,
   wrap,
 } from "./bubble";
-import {
-  AnswerBubble,
-  INK_CLASSES,
-  LowerThird,
-  QuestionBubble,
-  StageView,
-} from "./StageView";
+import { AnswerBubble, LowerThird, QuestionBubble } from "./StageView";
 
 const APPLAUSE_MS = 2600;
-const FLASH_MS = 260;
 const QUESTION_BEAT_MS = 650;
 const TYPE_MS = 26;
 const VOICE_WAIT_MS = 4500;
-const EDGE = (COLS - NARROW_COLS) / 2;
+const EDGE = (STAGE_COLS - STAGE_NARROW_COLS) / 2;
 
 type Asker =
   | { kind: "journalist"; journalist: Journalist }
@@ -70,11 +75,6 @@ interface Beat {
   /** performance.now() when the answer started typing. */
   answerAt: number;
   msPerChar: number;
-}
-
-interface Flash {
-  id: number;
-  until: number;
 }
 
 const OPENING: Beat = {
@@ -106,6 +106,29 @@ function voiceText(text: string): string {
   return cut.slice(0, cut.lastIndexOf(" ")).trim();
 }
 
+/** Plays a sound effect, loading the audio engine on first use. */
+function sfx(kind: Sfx, opts?: SfxOptions) {
+  void loadSound().then((s) => s.sfx(kind, opts));
+}
+
+/** CSS custom property → #rrggbb, or null. */
+function readVar(name: string): string | null {
+  const v = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+}
+
+/** Position of a cell box over the stage, as percentages. */
+function boxStyle(b: Box): CSSProperties {
+  return {
+    left: `${(b.x / STAGE_COLS) * 100}%`,
+    top: `${(b.y / STAGE_ROWS) * 100}%`,
+    width: `${(b.w / STAGE_COLS) * 100}%`,
+    height: `${(b.h / STAGE_ROWS) * 100}%`,
+  };
+}
+
 function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, ms)));
 }
@@ -113,9 +136,9 @@ function sleep(ms: number) {
 export default function PressStage() {
   const reduced = useReducedMotion();
   const soundOn = useSyncExternalStore(
-    sound.subscribe,
-    sound.getSnapshot,
-    () => false,
+    soundPreference.subscribe,
+    soundPreference.getSnapshot,
+    soundPreference.getServerSnapshot,
   );
   const pageVisible = useSyncExternalStore(
     subscribeVisibility,
@@ -133,13 +156,50 @@ export default function PressStage() {
   const [inView, setInView] = useState(true);
   const [beat, setBeat] = useState<Beat>(OPENING);
   const [hover, setHover] = useState<number | null>(null);
-  const [flashes, setFlashes] = useState<Flash[]>([]);
-  const [applause, setApplause] = useState<{ at: number; seed: number }>({
-    at: -Infinity,
-    seed: 1,
-  });
+  const [applauseAt, setApplauseAt] = useState(-Infinity);
   const [speaking, setSpeaking] = useState(false);
   const [draft, setDraft] = useState("");
+  const [feed, setFeed] = useState<Feed>("blocks");
+
+  // --- canvas stage ------------------------------------------------------
+
+  // The scene reads this object every frame; React only writes to it.
+  const input = useRef(createPressInput()).current;
+  const avatarRef = useRef<StageAvatar | null>(null);
+  const [palette] = useState(() => stageColors(AVATAR_PALETTE, readVar));
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadAvatarBitmaps().then((frames) => {
+      if (cancelled) return;
+      const lut = new PaletteLut(palette.avatar, EXTRA_BASE);
+      // Head and shoulders only: the top of each frame, without copying.
+      const crop = frames.map((outfit) =>
+        outfit.map((bmp) => {
+          const height = Math.round(bmp.height * AVATAR_CROP);
+          return {
+            width: bmp.width,
+            height,
+            data: bmp.data.subarray(0, bmp.width * height * 4),
+          };
+        }),
+      );
+      avatarRef.current = { frames: crop, lut };
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [palette]);
+
+  const scene = useCallback(
+    () =>
+      createPressScene(input, {
+        avatar: () => avatarRef.current,
+        onFlash: (j) =>
+          loadedSound()?.sfx("shutter", { pan: j.pan, intensity: 0.18 }),
+      }),
+    [input],
+  );
 
   // --- clock -------------------------------------------------------------
 
@@ -153,19 +213,14 @@ export default function PressStage() {
     return () => io.disconnect();
   }, []);
 
-  const applauding = now - applause.at < APPLAUSE_MS;
+  const applauding = now - applauseAt < APPLAUSE_MS;
   const typedTotal = beat.answer ? beat.answer.length : 0;
   const typing =
     !reduced &&
     beat.answer !== null &&
     (now - beat.answerAt) / beat.msPerChar < typedTotal;
-  const busy =
-    applauding ||
-    speaking ||
-    typing ||
-    beat.answer === null ||
-    flashes.some((f) => f.until > now);
-  const interval = reduced ? 1000 : busy ? 70 : 240;
+  const busy = applauding || speaking || typing || beat.answer === null;
+  const interval = reduced ? 1000 : busy ? 70 : 500;
 
   useEffect(() => {
     if (!inView || !pageVisible) return;
@@ -196,8 +251,8 @@ export default function PressStage() {
   // Muting mid-answer silences the voice straight away.
   useEffect(
     () =>
-      sound.subscribe(() => {
-        if (!sound.enabled) stopVoice();
+      soundPreference.subscribe(() => {
+        if (!soundPreference.getSnapshot()) stopVoice();
       }),
     [stopVoice],
   );
@@ -206,7 +261,7 @@ export default function PressStage() {
   const loadVoice = useCallback(
     async (text: string, signal: AbortSignal): Promise<number | null> => {
       const audio = audioRef.current;
-      if (!audio || !sound.enabled) return null;
+      if (!audio || !soundPreference.getSnapshot()) return null;
       try {
         const res = await fetch("/api/voice", {
           method: "POST",
@@ -298,12 +353,12 @@ export default function PressStage() {
     [stopVoice],
   );
 
-  const flash = useCallback((ids: number[], at = performance.now()) => {
-    setFlashes((list) => [
-      ...list.filter((f) => f.until > at),
-      ...ids.map((id, i) => ({ id, until: at + FLASH_MS + i * 90 })),
-    ]);
-  }, []);
+  const flash = useCallback(
+    (ids: number[]) => {
+      if (!reduced) input.flashQueue.push(...ids);
+    },
+    [input, reduced],
+  );
 
   // --- actions ---------------------------------------------------------------
 
@@ -311,7 +366,7 @@ export default function PressStage() {
     (j: Journalist) => {
       const qa = PRESS_QA[j.qa];
       if (!qa) return;
-      sound.sfx("shutter", { pan: j.pan, intensity: 0.5 });
+      sfx("shutter", { pan: j.pan, intensity: 0.5 });
       const others = CROWD.filter(
         (p) => p.prop === "cam" && p.id !== j.id,
       ).sort(() => Math.random() - 0.5);
@@ -336,7 +391,7 @@ export default function PressStage() {
       event.preventDefault();
       const question = draft.trim().slice(0, MAX_QUESTION_CHARS);
       if (!question) return;
-      sound.sfx("click", { intensity: 0.4 });
+      sfx("click", { intensity: 0.4 });
       const { seq, signal } = startBeat(
         { kind: "you" },
         question,
@@ -375,59 +430,41 @@ export default function PressStage() {
     [deliver, draft, reduced, startBeat],
   );
 
+  /** Applause: confetti, flashes, and the speaker changes outfit. */
   const applaud = useCallback(() => {
     const at = performance.now();
-    sound.sfx("applause", { intensity: 0.8 });
-    setApplause({ at, seed: Math.floor(Math.random() * 1e9) });
+    sfx("applause", { intensity: 0.8 });
+    setApplauseAt(at);
     setNow(at);
+    input.applause += 1;
+    input.applauseSeed = Math.floor(Math.random() * 1e9);
+    input.outfit = input.outfit === 0 ? 1 : 0;
     const cams = CROWD.filter((p) => p.prop === "cam").sort(
       () => Math.random() - 0.5,
     );
-    flash(
-      cams.slice(0, 5).map((p) => p.id),
-      at,
-    );
-  }, [flash]);
+    flash(cams.slice(0, 5).map((p) => p.id));
+  }, [flash, input]);
+
+  const toggleFeed = useCallback(() => {
+    sfx("click", { intensity: 0.3 });
+    setFeed((f) => (f === "blocks" ? "braille" : "blocks"));
+  }, []);
 
   // --- frame -----------------------------------------------------------------
 
   const asking =
     beat.asker.kind === "journalist" ? beat.asker.journalist : null;
   const thinking = beat.answer === null;
-  const talking = speaking || typing;
-  const talkFrames = [1, 2, 1, 0] as const;
 
-  const state: StageState = {
-    blink: !reduced && !applauding && now % 4300 < 170,
-    mouth: thinking
-      ? 3
-      : talking && !reduced
-        ? (talkFrames[Math.floor(now / 120) % 4] ?? 0)
-        : applauding
-          ? 1
-          : 0,
-    look: asking ? asking.pan : 0,
-    wave: applauding
-      ? reduced
-        ? 0
-        : ((Math.floor(now / 260) % 2) as 0 | 1)
-      : null,
-    happy: applauding,
-    asking: asking ? asking.id : null,
-    hover,
-    flashes: flashes.filter((f) => f.until > now).map((f) => f.id),
-    flutter: applauding && !reduced ? Math.floor(now / 140) : null,
-    confetti:
-      applauding && !reduced
-        ? confettiAt(applause.seed, Math.floor((now - applause.at) / 70))
-        : [],
-    wordHot: applauding,
-  };
-  const stateKey = JSON.stringify(state);
-  const rows = useMemo(
-    () => gridToHtml(compose(JSON.parse(stateKey) as StageState), INK_CLASSES),
-    [stateKey],
-  );
+  // Hand the scene this render's state (it polls the object every frame).
+  useEffect(() => {
+    input.reduced = reduced;
+    input.look = asking ? asking.pan : null;
+    input.asking = asking ? asking.id : null;
+    input.hover = hover;
+    input.speaking = speaking || typing;
+    input.feed = feed;
+  });
 
   // --- bubbles -----------------------------------------------------------------
 
@@ -448,92 +485,101 @@ export default function PressStage() {
     beat.asker.kind === "journalist"
       ? {
           x:
-            ((beat.asker.journalist.x + beat.asker.journalist.w / 2) / COLS) *
+            ((beat.asker.journalist.box.x + beat.asker.journalist.box.w / 2) /
+              STAGE_COLS) *
             100,
-          bottom: ((ROWS - beat.asker.journalist.y + 0.2) / ROWS) * 100,
+          bottom:
+            ((STAGE_ROWS - beat.asker.journalist.box.y + 0.5) / STAGE_ROWS) *
+            100,
         }
       : { x: 42, bottom: 2 };
 
-  const bubbles = (
-    <>
-      {beat.asker.kind !== "opening" ? (
-        <QuestionBubble
-          label={questionLabel}
-          lines={wrap(beat.question, QUESTION_WIDTH)}
-          width={QUESTION_WIDTH}
-          anchor={questionAnchor}
-        />
-      ) : null}
-      <AnswerBubble
-        label={thinking ? "SHREYIT (thinking):" : "SHREYIT:"}
-        lines={answerShown}
-        width={ANSWER_WIDTH}
-      />
-    </>
-  );
-
-  const overlay = (
-    <>
-      <button
-        type="button"
-        className={`${styles.hit} ${styles.wordHit}`}
-        style={
-          {
-            "--x": String(WORDMARK_BOX.x),
-            "--y": String(WORDMARK_BOX.y),
-            "--w": String(WORDMARK_BOX.w),
-            "--h": String(WORDMARK_BOX.h),
-          } as CSSProperties
-        }
-        aria-label="Applaud Shreyit Sinha"
-        onClick={applaud}
-      />
-      {INTERACTIVE.map((j) => {
-        const qa = PRESS_QA[j.qa];
-        if (!qa) return null;
-        const edge = j.x < EDGE || j.x + j.w > COLS - EDGE;
-        return (
-          <button
-            key={j.id}
-            type="button"
-            data-journalist={j.id}
-            data-depth={j.depth}
-            className={`${styles.hit} ${edge ? styles.edge : ""}`}
-            style={
-              {
-                "--x": String(j.x),
-                "--y": String(j.y),
-                "--w": String(j.w),
-                "--h": String(j.h),
-              } as CSSProperties
-            }
-            aria-label={`Journalist from ${j.outlet} asks: ${qa.question}`}
-            data-asking={asking?.id === j.id ? "" : undefined}
-            onClick={() => askJournalist(j)}
-            onPointerEnter={() => {
-              setHover(j.id);
-              if (j.prop === "cam" && !reduced) flash([j.id]);
-            }}
-            onPointerLeave={() => setHover((h) => (h === j.id ? null : h))}
-            onFocus={() => setHover(j.id)}
-            onBlur={() => setHover((h) => (h === j.id ? null : h))}
-          />
-        );
-      })}
-    </>
-  );
-
   const waiting = beat.asker.kind === "you" && thinking;
+  const dotOn = reduced || Math.floor(now / 700) % 2 === 0;
 
   return (
     <div ref={rootRef}>
-      <StageView
-        rows={rows}
-        liveSeconds={now / 1000}
-        dotOn={reduced || Math.floor(now / 700) % 2 === 0}
-        overlay={overlay}
-        bubbles={bubbles}
-      />
+      <div className={styles.stageWrap}>
+        <div className={styles.bugBar}>
+          <span className={styles.bug} aria-hidden="true">
+            <span className={dotOn ? styles.dot : styles.dotOff} />{" "}
+            {bugText(now / 1000)}
+          </span>
+          <button
+            type="button"
+            className={styles.camButton}
+            aria-pressed={feed === "braille"}
+            onClick={toggleFeed}
+          >
+            {feed === "blocks" ? "CAM 1" : "CAM 2 · TV"}{" "}
+            <span className={styles.recDot} /> REC
+            <span className={styles.srOnly}> (TV feed camera)</span>
+          </button>
+        </div>
+        <div className={styles.liveBox}>
+          <AsciiCanvas
+            scene={scene}
+            cols={STAGE_COLS}
+            rows={STAGE_ROWS}
+            fps={30}
+            minFontPx={1}
+            label="Shreyit Sinha at a press-conference desk of flagged microphones, under a lit SHREYIT sign, facing rows of journalists with cameras, phones and notebooks."
+            className={styles.liveArt}
+            transparent
+            extraColors={palette.colors}
+            placeholder=""
+            keepWhenReduced
+          />
+          <button
+            type="button"
+            className={`${styles.hit} ${styles.wordHit}`}
+            style={boxStyle(WORDMARK_CELLS)}
+            aria-label="Applaud Shreyit Sinha"
+            onClick={applaud}
+          />
+          {INTERACTIVE.map((j) => {
+            const qa = PRESS_QA[j.qa];
+            if (!qa) return null;
+            const edge =
+              j.box.x < EDGE || j.box.x + j.box.w > STAGE_COLS - EDGE;
+            return (
+              <button
+                key={j.id}
+                type="button"
+                data-journalist={j.id}
+                data-depth={j.depth}
+                className={`${styles.hit} ${edge ? styles.edge : ""}`}
+                style={boxStyle(j.box)}
+                aria-label={`Journalist from ${j.outlet} asks: ${qa.question}`}
+                data-asking={asking?.id === j.id ? "" : undefined}
+                onClick={() => askJournalist(j)}
+                onPointerEnter={() => {
+                  setHover(j.id);
+                  if (j.prop === "cam") flash([j.id]);
+                }}
+                onPointerLeave={() => setHover((h) => (h === j.id ? null : h))}
+                onFocus={() => setHover(j.id)}
+                onBlur={() => setHover((h) => (h === j.id ? null : h))}
+              />
+            );
+          })}
+        </div>
+        <div className={`${styles.bubbles} ${styles.liveBubbles}`}>
+          {beat.asker.kind !== "opening" ? (
+            <QuestionBubble
+              label={questionLabel}
+              lines={wrap(beat.question, QUESTION_WIDTH)}
+              width={QUESTION_WIDTH}
+              anchor={questionAnchor}
+            />
+          ) : null}
+          <AnswerBubble
+            label={thinking ? "SHREYIT (thinking):" : "SHREYIT:"}
+            lines={answerShown}
+            width={ANSWER_WIDTH}
+          />
+        </div>
+      </div>
       <LowerThird topic={beat.topic} />
 
       {/* Screen readers get each exchange once, in full. */}
