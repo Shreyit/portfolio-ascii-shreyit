@@ -1,16 +1,27 @@
 "use client";
 
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import { useLoadWhenVisible } from "@/lib/use-load-when-visible";
 
 /**
- * Swaps the server-rendered static portrait for the animated one once the page
- * has loaded and the browser is idle, keeping the animation off the
- * critical path. With reduced motion the static portrait simply stays.
+ * Swaps the server-rendered static portrait for the animated one once it
+ * scrolls into view (it sits near the bottom of the page), keeping the
+ * animation off the critical path. With reduced motion the static portrait
+ * simply stays.
  */
 export function PortraitIsland({ children }: { children: ReactNode }) {
   const [Canvas, setCanvas] = useState<ComponentType | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const near = useLoadWhenVisible(ref, 0.01);
 
   useEffect(() => {
+    if (!near) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let cancelled = false;
     let idle = 0;
@@ -40,10 +51,11 @@ export function PortraitIsland({ children }: { children: ReactNode }) {
       if (idle) window.cancelIdleCallback(idle);
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [near]);
 
   return (
     <div
+      ref={ref}
       className="portrait-wrap"
       data-portrait-ready={Canvas ? "true" : "false"}
     >

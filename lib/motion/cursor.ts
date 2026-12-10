@@ -102,7 +102,7 @@ function svg(shape: Shape): string {
 function shapeFor(el: Element | null): Shape {
   if (!el) return "arrow";
   if (el.closest("input, textarea, [contenteditable='true']")) return "text";
-  if (el.closest(".hero-art, .portrait-art, .map-art, .console-screen"))
+  if (el.closest(".train-art, .portrait-art, .map-art, .console-screen"))
     return "cross";
   if (el.closest("a, button, label, summary, select, [role='button'], .cart"))
     return "hand";

@@ -9,8 +9,8 @@ const REVEAL = "[data-reveal], .lab-section, .content-section > h2";
 
 /**
  * Page-wide motion, started once the page is idle (never under reduced
- * motion): scroll reveals, heading decodes, nav hover scrambles, hero
- * parallax and the pointer-following light on panel borders. Returns a
+ * motion): scroll reveals, heading decodes, nav hover scrambles and the
+ * pointer-following light on panel borders. Returns a
  * cleanup function.
  */
 export async function startEffects(): Promise<() => void> {
@@ -48,22 +48,6 @@ export async function startEffects(): Promise<() => void> {
         start: "top 88%",
         once: true,
         onEnter: () => cleanups.push(scramble(h, 650)),
-      });
-    }
-
-    // The hero drifts up and fades a little as you scroll past it.
-    const hero = document.querySelector(".hero-art-wrap, .hero-art");
-    if (hero) {
-      gsap.to(hero, {
-        yPercent: -12,
-        opacity: 0.35,
-        ease: "none",
-        scrollTrigger: {
-          trigger: hero,
-          start: "top top",
-          end: "bottom top",
-          scrub: true,
-        },
       });
     }
   });

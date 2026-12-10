@@ -5,9 +5,8 @@ import { ProjectShowcase } from "@/components/projects/ProjectShowcase";
 import { AchievementList } from "@/components/achievements/AchievementList";
 import { ReceiptSection } from "@/components/receipt/ReceiptSection";
 import { PressSection } from "@/components/press/PressSection";
-import { HeroArt } from "@/components/hero/HeroArt";
-import { PortraitArt } from "@/components/hero/PortraitArt";
-import { HeroCards } from "@/components/hero/HeroCards";
+import { TrainHero } from "@/components/hero/TrainHero";
+import { WhoamiSection } from "@/components/hero/WhoamiSection";
 import { InfraSection } from "@/components/infra/InfraSection";
 import { MapSection } from "@/components/map/MapSection";
 import { MlSection } from "@/components/ml/MlSection";
@@ -58,19 +57,16 @@ const intro = [
 export default function Home() {
   return (
     <>
-      <div className="hero-top">
-        <div className="hero-text">
-          <HeroArt />
-          <HeroHeading />
-          <p className="tagline" data-scramble>
-            {profile.degree} · {profile.institution}
-          </p>
-        </div>
-        <div className="hero-stage">
-          <PortraitArt />
-          <HeroCards />
-        </div>
-      </div>
+      <TrainHero
+        caption={
+          <>
+            <HeroHeading />
+            <p className="tagline" data-scramble>
+              {profile.degree} · {profile.institution}
+            </p>
+          </>
+        }
+      />
 
       <Terminal data={terminalData} intro={intro} />
 
@@ -127,6 +123,8 @@ export default function Home() {
       <ReceiptSection />
 
       <PressSection />
+
+      <WhoamiSection />
     </>
   );
 }

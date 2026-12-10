@@ -3,11 +3,11 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
 /**
- * Swaps the server-rendered static name for the animated one once the page
- * has loaded and the browser is idle, keeping the animation off the
- * critical path. With reduced motion the static name simply stays.
+ * Swaps the server-rendered still of the train window for the live canvas
+ * once the page has loaded and the browser is idle, keeping the animation
+ * off the critical path. With reduced motion the still simply stays.
  */
-export function HeroIsland({ children }: { children: ReactNode }) {
+export function TrainIsland({ children }: { children: ReactNode }) {
   const [Canvas, setCanvas] = useState<ComponentType | null>(null);
 
   useEffect(() => {
@@ -16,7 +16,7 @@ export function HeroIsland({ children }: { children: ReactNode }) {
     let idle = 0;
     let timer = 0;
     const load = () => {
-      void import("./HeroCanvas").then((mod) => {
+      void import("./TrainCanvas").then((mod) => {
         if (!cancelled) setCanvas(() => mod.default);
       });
     };
@@ -39,7 +39,7 @@ export function HeroIsland({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="hero-art-wrap" data-hero-ready={Canvas ? "true" : "false"}>
+    <div className="train-view" data-hero-ready={Canvas ? "true" : "false"}>
       {Canvas ? <Canvas /> : children}
     </div>
   );

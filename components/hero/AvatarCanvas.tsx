@@ -14,29 +14,26 @@ const ROWS = 86;
 export { loadFrames };
 
 /**
- * The hero avatar, live: turns toward the pointer, and steps through render
- * modes (blocks → braille → text → dots → binary) and outfits as the hero
- * scrolls away; a click advances the mode. Also publishes pointer and scroll
- * as CSS variables on .hero-top for the floating cards.
+ * The avatar, live: turns toward the pointer, and steps through render
+ * modes (blocks → braille → text → dots → binary) and outfits as its
+ * section (.whoami) scrolls by; a click advances the mode.
  */
 export default function AvatarCanvas() {
   const state = useRef<AvatarState>({ lookX: null, scroll: 0, clicks: 0 });
 
   useEffect(() => {
     void loadFrames();
-    const hero = document.querySelector<HTMLElement>(".hero-top");
+    const section = document.querySelector<HTMLElement>(".whoami");
     let raf = 0;
     const publish = () => {
       raf = 0;
-      if (!hero) return;
-      const rect = hero.getBoundingClientRect();
-      const s = Math.min(1, Math.max(0, -rect.top / (rect.height * 0.9)));
-      state.current.scroll = s;
-      hero.style.setProperty("--hero-scroll", s.toFixed(3));
-      hero.style.setProperty(
-        "--hero-look",
-        (state.current.lookX ?? 0).toFixed(3),
-      );
+      if (!section) return;
+      // 0 as the section's top passes 60% down the viewport, 1 once it has
+      // scrolled most of the way up.
+      const rect = section.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const s = (vh * 0.6 - rect.top) / (rect.height + vh * 0.4);
+      state.current.scroll = Math.min(1, Math.max(0, s));
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(publish);
