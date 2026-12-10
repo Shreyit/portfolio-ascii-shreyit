@@ -23,7 +23,12 @@ export function SceneInterlude({ id }: { id: SceneId }) {
       aria-label={`Scene: ${def.title}`}
       style={{ "--accent": `var(--tone-${tone})` } as CSSProperties}
     >
-      <InterludeStage id={id} caption={def.caption} staticText={text}>
+      <InterludeStage
+        id={id}
+        caption={def.caption}
+        staticText={text}
+        frame={def.frame}
+      >
         <figure
           className="ascii-figure interlude-stage"
           role="img"

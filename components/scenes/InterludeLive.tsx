@@ -18,6 +18,8 @@ export interface InterludeLiveProps {
   caption: string;
   /** The server's static frame, shown until the live canvas is ready. */
   staticText: string;
+  /** Display treatment from the scene ("crt"), set as data-frame. */
+  frame?: "crt";
   /** Server-rendered figure: the no-JS and reduced-motion view. */
   children: ReactNode;
 }
@@ -30,6 +32,7 @@ export default function InterludeLive({
   id,
   caption,
   staticText,
+  frame,
   children,
 }: InterludeLiveProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -92,7 +95,12 @@ export default function InterludeLive({
   const factory = useCallback(() => def!.create(defaultParams(def!)), [def]);
 
   return (
-    <div ref={ref} className="interlude-frame" onPointerDown={onPointerDown}>
+    <div
+      ref={ref}
+      className="interlude-frame"
+      data-frame={frame}
+      onPointerDown={onPointerDown}
+    >
       {def ? (
         <AsciiCanvas
           key={cols}

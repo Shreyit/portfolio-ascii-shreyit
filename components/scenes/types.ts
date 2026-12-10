@@ -31,6 +31,9 @@ export interface SceneDef {
   /** Palette (hex) appended at EXTRA_BASE. At most 80 entries. */
   colors: readonly string[];
   params: readonly SceneParam[];
+  /** Optional display treatment for the stage: "crt" adds scanlines, a
+   *  vignette and a slight curve (static CSS overlays, no filters). */
+  frame?: "crt";
   /** Target frame rate; most scenes run at 30. */
   fps?: number;
   /** `params` is live: read it every frame, never copy values at create. */
