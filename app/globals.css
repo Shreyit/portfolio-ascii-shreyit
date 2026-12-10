@@ -1304,10 +1304,10 @@ button:disabled {
 @media (min-width: 56rem) {
   .hero-top {
     /* Portrait on the left, name and tagline on the right. */
-    grid-template-columns: clamp(15rem, 26vw, 21rem) minmax(0, 1fr);
+    grid-template-columns: clamp(18rem, 36vw, 30rem) minmax(0, 1fr);
   }
 
-  .hero-top > .portrait-wrap {
+  .hero-top > .hero-stage {
     order: -1;
   }
 }
@@ -1322,7 +1322,7 @@ button:disabled {
 }
 
 .portrait-wrap {
-  width: min(100%, 21rem);
+  width: min(100%, 30rem);
   justify-self: center;
   /* The bottom dissolves into the page instead of ending on a hard line. */
   mask-image: linear-gradient(to bottom, #000 62%, transparent 98%);
@@ -3111,5 +3111,98 @@ html {
   .ornament {
     animation: none;
     opacity: 0.5;
+  }
+}
+
+/* Hero stage: the live avatar with project cards orbiting it in 3D. The
+   cards tilt with the pointer (--hero-look) and fly past the viewer as the
+   hero scrolls away (--hero-scroll), both set by AvatarCanvas. */
+.hero-stage {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  perspective: 900px;
+  --hero-look: 0;
+  --hero-scroll: 0;
+}
+
+.hero-stage .portrait-wrap {
+  transform: translateY(calc(var(--hero-scroll) * -6%))
+    scale(calc(1 + var(--hero-scroll) * 0.12));
+  transform-origin: 50% 30%;
+}
+
+.hero-cards {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.hero-card {
+  position: absolute;
+  left: var(--cx);
+  top: var(--cy);
+  display: grid;
+  gap: 2px;
+  min-width: 8.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  font-size: var(--text-xs);
+  transform: translateZ(calc(var(--cz) + var(--hero-scroll) * 520px))
+    rotateY(calc(var(--cr) + var(--hero-look) * -14deg))
+    rotateX(calc(var(--hero-look) * 3deg));
+  opacity: calc(1 - var(--hero-scroll) * 1.6);
+  animation: hero-card-float 7s ease-in-out infinite;
+  animation-delay: calc(var(--ci) * -1.4s);
+  will-change: transform, opacity;
+}
+
+.hero-card-path {
+  color: var(--muted);
+}
+
+.hero-card-value {
+  color: var(--accent);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.hero-card-label {
+  color: var(--muted);
+}
+
+.hero-card-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.hero-card-bars i {
+  width: 5px;
+  height: calc(var(--h) * 10%);
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+@keyframes hero-card-float {
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+@media (max-width: 56rem) {
+  .hero-card:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-card {
+    animation: none;
   }
 }
