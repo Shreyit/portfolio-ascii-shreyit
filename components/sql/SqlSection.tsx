@@ -23,7 +23,7 @@ export function SqlSection({ data }: { data: TerminalData }) {
       title="SQL playground"
       command="~/labs/portfolio.sqlite"
       intro={
-        <p className="lab-intro">
+        <p className="lab-intro" data-scramble>
           This portfolio, as a real SQLite database running in your browser.
           Hover a table, pick a query or write your own. It is your copy: drop
           tables if you like, then reset.

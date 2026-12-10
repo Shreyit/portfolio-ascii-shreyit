@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// E2E_PORT lets several worktrees run their suites side by side.
+const port = process.env.E2E_PORT ?? "3100";
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -7,12 +10,12 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:3100",
+    baseURL: `http://localhost:${port}`,
     trace: "on-first-retry",
   },
   webServer: {
-    command: "pnpm build && pnpm start -p 3100",
-    url: "http://localhost:3100",
+    command: `pnpm build && pnpm start -p ${port}`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: false,
     timeout: 300_000,
   },
