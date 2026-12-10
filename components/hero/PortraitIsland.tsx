@@ -16,9 +16,13 @@ export function PortraitIsland({ children }: { children: ReactNode }) {
     let idle = 0;
     let timer = 0;
     const load = () => {
-      void import("./PortraitCanvas").then((mod) => {
-        if (!cancelled) setCanvas(() => mod.default);
-      });
+      // Swap only once the photo frames are decoded, so the static
+      // portrait never gives way to an empty canvas.
+      void import("./AvatarCanvas")
+        .then((mod) => mod.loadFrames().then(() => mod))
+        .then((mod) => {
+          if (!cancelled) setCanvas(() => mod.default);
+        });
     };
     const schedule = () => {
       // Safari lacks requestIdleCallback; fall back to a short delay.

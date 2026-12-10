@@ -6,6 +6,7 @@ import { ReceiptSection } from "@/components/receipt/ReceiptSection";
 import { PressSection } from "@/components/press/PressSection";
 import { HeroArt } from "@/components/hero/HeroArt";
 import { PortraitArt } from "@/components/hero/PortraitArt";
+import { HeroCards } from "@/components/hero/HeroCards";
 import { InfraSection } from "@/components/infra/InfraSection";
 import { MapSection } from "@/components/map/MapSection";
 import { MlSection } from "@/components/ml/MlSection";
@@ -64,7 +65,10 @@ export default function Home() {
             {profile.degree} · {profile.institution}
           </p>
         </div>
-        <PortraitArt />
+        <div className="hero-stage">
+          <PortraitArt />
+          <HeroCards />
+        </div>
       </div>
 
       <Terminal data={terminalData} intro={intro} />
