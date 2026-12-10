@@ -1381,37 +1381,431 @@ button:disabled {
 
 /* Hero ------------------------------------------------------------------- */
 
-/* The braille portrait on the left, name and tagline on the right;
-   stacked on narrow screens. */
-.hero-top {
+/* A train window at dusk set in the carriage wall: HUD above and below,
+   the name on the glass, a luggage tag on the frame and a few things on
+   the sill. The wall follows the theme; the view keeps its own palette. */
+.train {
+  --wall: #120e18;
+  --wall-seam: rgb(255 255 255 / 0.035);
+  --frame: #241d2e;
+  --frame-hi: #3a3046;
+  --rim: #ffb27c;
+  --hud: #c9bfd6;
+  --hud-dim: #7d7290;
+  --hud-hot: #ffcd8c;
+  position: relative;
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-3);
+  padding: var(--space-4) clamp(var(--space-3), 2.5vw, var(--space-8))
+    var(--space-6);
+  border-radius: var(--radius-lg);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 1px),
+      var(--wall-seam) calc(25% - 1px) 25%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--wall) 82%, #3a2440),
+      var(--wall) 45%
+    );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 24px 64px rgb(var(--shade) / calc(0.55 * var(--shade-k)));
+  isolation: isolate;
+}
+
+.train-hud {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0;
+  padding-inline: var(--space-2);
+  color: var(--hud);
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: lowercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.train-hud b {
+  color: var(--hud-hot);
+  font-weight: 700;
+}
+
+.train-dim {
+  color: var(--hud-dim);
+}
+
+/* The frame: a thick rounded surround with a faint warm rim on the sun's
+   side, and the light of the window falling on the wall. */
+.train-window {
+  position: relative;
+  padding: clamp(6px, 1vw, 12px);
+  border-radius: clamp(18px, 3vw, 34px);
+  background: linear-gradient(160deg, var(--frame-hi), var(--frame) 40%);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.5),
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset -1px 0 0 color-mix(in srgb, var(--rim) 35%, transparent),
+    0 0 90px color-mix(in srgb, var(--rim) 14%, transparent);
+}
+
+.train-window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    110deg,
+    transparent 35%,
+    color-mix(in srgb, var(--rim) 55%, transparent) 75%,
+    color-mix(in srgb, #ef8aa8 40%, transparent)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* The glass: a CSS dusk gradient (seen behind the text still and until the
+   live canvas paints), with an LED dot screen over the pixels. */
+.train-glass {
+  --led-cols: 192;
+  --led-rows: 92;
+  position: relative;
+  overflow: hidden;
+  border-radius: clamp(12px, 2.2vw, 24px);
+  background:
+    radial-gradient(
+      ellipse 16% 26% at 70% 56%,
+      #fff3d6,
+      #ffc98a 30%,
+      rgb(255 150 100 / 0.35) 60%,
+      transparent 75%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 64%,
+      #6f5578 64%,
+      #8a6478 72%,
+      #2d1f35 76%,
+      #1a1220 90%,
+      #0e0a13
+    ),
+    linear-gradient(
+      180deg,
+      transparent 18%,
+      rgb(233 143 174 / 0.75) 46%,
+      #f8a985 58%,
+      #ffbf86 64%
+    ),
+    linear-gradient(90deg, #c2b0ec, #8a74c0 48%, #2a2f6e);
+}
+
+.train-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    transparent 50%,
+    rgb(8 5 12 / 0.42) 78%
+  );
+  background-size: calc(100% / var(--led-cols)) calc(100% / var(--led-rows));
+  pointer-events: none;
+}
+
+.train-view {
+  position: relative;
+}
+
+.train-art {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: crosshair;
+}
+
+.train-still--narrow {
+  display: none;
+}
+
+.train-still {
+  --ink-light: #fff4de;
+  --ink-dark: rgb(14 9 20 / 0.88);
+}
+
+.train-still svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Role line and tagline on the glass, under the name. */
+.train-caption {
+  position: absolute;
+  left: 50%;
+  top: 31%;
+  translate: -50% 0;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: 86%;
+  text-align: center;
+  color: #fff4de;
+  pointer-events: none;
+}
+
+.train-caption > * {
+  pointer-events: auto;
+}
+
+.train-caption .hero-heading {
+  justify-content: center;
+}
+
+.train-caption .hero-role,
+.train-caption .tagline {
+  margin: 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: rgb(14 9 22 / 0.62);
+  box-shadow: 0 0 0 1px rgb(255 220 180 / 0.12);
+}
+
+.train-caption .hero-role {
+  font-size: clamp(var(--text-sm), 1.5vw, var(--text-lg));
+}
+
+.train-caption .hero-role > span:first-child {
+  color: #ffcd8c;
+}
+
+.train-caption .terminal-cursor {
+  color: #ffcd8c;
+}
+
+.site-main .train-caption .tagline {
+  margin: 0;
+  color: #e8dcef;
+  font-size: var(--text-xs);
+}
+
+/* Luggage tag hanging off the frame's right edge, swinging gently. */
+.train-tag {
+  position: absolute;
+  right: clamp(-0.5rem, -1vw, 0rem);
+  top: 62%;
+  z-index: 2;
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: #2a1a10;
+  background: linear-gradient(transparent 1.2em, #f0dcb4 1.2em);
+  border-radius: 3px;
+  transform-origin: 2.9em 0;
+  rotate: 6deg;
+  animation: train-tag-swing 3.4s ease-in-out infinite;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35);
+}
+
+@keyframes train-tag-swing {
+  50% {
+    rotate: -5deg;
+  }
+}
+
+/* The sill: ticket, chai, clock. */
+.train-sill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-3) var(--space-2) 0;
+  border-top: 2px solid var(--frame);
+  color: var(--hud);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.train-sill pre {
+  margin: 0;
+  font: inherit;
+}
+
+.train-ticket {
+  padding: 0 0.25ch;
+  color: #f0dcb4;
+  background: rgb(240 220 180 / 0.06);
+  rotate: -1.5deg;
+}
+
+.train-chai {
+  position: relative;
+  color: #d9a073;
+}
+
+.train-steam {
+  position: absolute;
+  left: 2ch;
+  top: 0;
+  display: flex;
+  gap: 0.1ch;
+  color: var(--hud);
+  font-size: 1.15em;
+}
+
+.train-steam i {
+  font-style: normal;
+  animation: train-steam 2.6s ease-out infinite;
+}
+
+.train-steam i:nth-child(2) {
+  animation-delay: -0.9s;
+}
+
+.train-steam i:nth-child(3) {
+  animation-delay: -1.7s;
+}
+
+@keyframes train-steam {
+  0% {
+    translate: 0 1.2em;
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    translate: 0.4ch -1em;
+    opacity: 0;
+  }
+}
+
+.train-clock {
+  padding: 0.3em 0.2ch;
+  border: 1px solid color-mix(in srgb, var(--hud) 40%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--hud);
+  font-size: 0.8125rem;
+}
+
+.train-colon {
+  animation: train-blink 1s steps(1) infinite;
+}
+
+@keyframes train-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* A four-frame spinner: one character wide, stepping through |/-\. */
+.train-spin {
+  display: inline-block;
+  width: 1ch;
+  overflow: hidden;
+  vertical-align: top;
+  color: var(--hud-hot);
+}
+
+.train-spin > span {
+  display: inline-block;
+  animation: train-spin 0.8s steps(4) infinite;
+}
+
+@keyframes train-spin {
+  to {
+    translate: -4ch 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .train-glass {
+    --led-cols: 96;
+    --led-rows: 92;
+  }
+
+  .train-still--wide {
+    display: none;
+  }
+
+  .train-still--narrow {
+    display: block;
+  }
+
+  /* Under the window on phones: the name fills the glass. */
+  .train-caption {
+    position: static;
+    translate: none;
+    width: auto;
+    max-width: none;
+    margin-top: var(--space-3);
+  }
+
+  .train-hint,
+  .train-hud--top > .train-dim,
+  .train-tag {
+    display: none;
+  }
+
+  .train-sill {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .train-tag,
+  .train-steam i,
+  .train-colon,
+  .train-spin > span {
+    animation: none;
+  }
+}
+
+/* ~/whoami: the live avatar near the end of the page. */
+.whoami-body {
+  display: grid;
+  gap: var(--space-6);
   align-items: center;
+  margin-top: var(--space-6);
 }
 
-@media (min-width: 56rem) {
-  .hero-top {
-    /* Portrait on the left, name and tagline on the right. */
-    grid-template-columns: clamp(18rem, 36vw, 30rem) minmax(0, 1fr);
-  }
-
-  .hero-top > .hero-stage {
-    order: -1;
+@media (min-width: 48rem) {
+  .whoami-body {
+    grid-template-columns: minmax(16rem, 26rem) minmax(0, 1fr);
   }
 }
 
-.hero-text {
-  min-width: 0;
+.whoami-text {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 36rem;
 }
 
-.hero-art-wrap {
-  max-width: 52rem;
-  overflow-x: auto;
+.whoami-prompt .t-prompt {
+  margin-right: 1ch;
+}
+
+.whoami-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .portrait-wrap {
   position: relative;
-  width: min(100%, 30rem);
+  width: min(100%, 26rem);
   justify-self: center;
 }
 
@@ -1435,12 +1829,6 @@ button:disabled {
    natural colours. */
 .portrait-art .ascii-pre {
   color: var(--portrait-ink);
-}
-
-.hero-art {
-  border: 0;
-  background: transparent;
-  cursor: crosshair;
 }
 
 .hero-role {
@@ -3033,7 +3421,7 @@ body {
   }
 }
 
-[data-party] :is(.portrait-art, .hero-art) {
+[data-party] .portrait-art {
   animation: party-hue 1.2s linear infinite;
 }
 
@@ -3044,7 +3432,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-party] :is(.portrait-art, .hero-art) {
+  [data-party] .portrait-art {
     animation: none;
   }
 }
@@ -3279,98 +3667,6 @@ html {
   }
 }
 
-/* Hero stage: the live avatar with project cards orbiting it in 3D. The
-   cards tilt with the pointer (--hero-look) and fly past the viewer as the
-   hero scrolls away (--hero-scroll), both set by AvatarCanvas. */
-.hero-stage {
-  position: relative;
-  justify-self: center;
-  width: 100%;
-  perspective: 900px;
-  --hero-look: 0;
-  --hero-scroll: 0;
-}
-
-.hero-stage .portrait-wrap {
-  transform: translateY(calc(var(--hero-scroll) * -6%))
-    scale(calc(1 + var(--hero-scroll) * 0.12));
-  transform-origin: 50% 30%;
-}
-
-.hero-cards {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  pointer-events: none;
-}
-
-.hero-card {
-  position: absolute;
-  left: var(--cx);
-  top: var(--cy);
-  display: grid;
-  gap: 2px;
-  min-width: 8.5rem;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
-  font-size: var(--text-xs);
-  transform: translateZ(calc(var(--cz) + var(--hero-scroll) * 520px))
-    rotateY(calc(var(--cr) + var(--hero-look) * -14deg))
-    rotateX(calc(var(--hero-look) * 3deg));
-  opacity: calc(1 - var(--hero-scroll) * 1.6);
-  animation: hero-card-float 7s ease-in-out infinite;
-  animation-delay: calc(var(--ci) * -1.4s);
-  will-change: transform, opacity;
-}
-
-.hero-card-path {
-  color: var(--muted);
-}
-
-.hero-card-value {
-  color: var(--accent);
-  font-size: var(--text-base);
-  font-weight: 700;
-}
-
-.hero-card-label {
-  color: var(--muted);
-}
-
-.hero-card-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 18px;
-  margin-top: 2px;
-}
-
-.hero-card-bars i {
-  width: 5px;
-  height: calc(var(--h) * 10%);
-  background: color-mix(in srgb, var(--accent) 70%, transparent);
-}
-
-@keyframes hero-card-float {
-  50% {
-    translate: 0 -8px;
-  }
-}
-
-@media (max-width: 56rem) {
-  .hero-card:nth-child(n + 4) {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-card {
-    animation: none;
-  }
-}
 /* Light theme ------------------------------------------------------------ */
 
 /* Warm paper and ink. Tones and spectrum stops are deepened so text in any
@@ -3526,4 +3822,23 @@ html {
 .trophy-art {
   border: 0;
   background: transparent;
+}
+
+/* The carriage wall in daylight colours; the view stays at dusk. */
+:root[data-theme="light"] .train {
+  --wall: #e9dfcc;
+  --wall-seam: rgb(80 50 30 / 0.08);
+  --frame: #5a4636;
+  --frame-hi: #7a624d;
+  --hud: #4a3a30;
+  --hud-dim: #8a7563;
+  --hud-hot: #b4532a;
+}
+
+:root[data-theme="light"] .train-ticket {
+  color: #6b4a2a;
+}
+
+:root[data-theme="light"] .train-chai {
+  color: #8a4a22;
 }

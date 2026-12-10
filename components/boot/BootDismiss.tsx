@@ -6,7 +6,7 @@ const MIN_MS = 2100; // let the boot log play
 const MAX_MS = 6000; // never hold the page longer than this
 
 /**
- * Lifts the boot screen once the hero art (name and portrait canvases) is
+ * Lifts the boot screen once the hero art (the train window canvas) is
  * drawn, or on any key/click, or after MAX_MS. Under reduced motion the art
  * never animates, so it lifts as soon as the log has had a moment.
  */
@@ -36,9 +36,7 @@ export function BootDismiss() {
 
     const ready = () =>
       reduced ||
-      document.querySelectorAll(
-        ".hero-art canvas[data-ready='true'], .portrait-art canvas[data-ready='true']",
-      ).length >= 2;
+      document.querySelector(".train-art canvas[data-ready='true']") !== null;
 
     const poll = window.setInterval(() => {
       const t = performance.now() - start;
