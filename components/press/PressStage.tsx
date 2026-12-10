@@ -524,8 +524,8 @@ export default function PressStage() {
             fps={30}
             minFontPx={1}
             label="Shreyit Sinha at a press-conference desk of flagged microphones, under a lit SHREYIT sign, facing rows of journalists with cameras, phones and notebooks."
-            className={styles.liveArt}
-            transparent
+            className={`${styles.liveArt} night-stage`}
+            localPalette
             extraColors={palette.colors}
             placeholder=""
             keepWhenReduced
