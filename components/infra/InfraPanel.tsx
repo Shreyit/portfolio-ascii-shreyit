@@ -108,7 +108,7 @@ export function InfraPanel(props: InfraPanelProps) {
         ))}
       </dl>
 
-      <div>
+      <div className="infra-log-block">
         <h3 className="infra-log-title" id={`${props.idBase}-log`}>
           event log
         </h3>
@@ -118,11 +118,15 @@ export function InfraPanel(props: InfraPanelProps) {
           aria-live="polite"
           aria-relevant="additions"
         >
-          {stats.events.map((e) => (
-            <li key={`${e.t}-${e.text}`}>
-              <span className="t-muted">t+{e.t.toFixed(1)}s</span> {e.text}
-            </li>
-          ))}
+          {stats.events.length === 0 ? (
+            <li className="t-muted">steady · no events yet</li>
+          ) : (
+            stats.events.map((e) => (
+              <li key={`${e.t}-${e.text}`}>
+                <span className="t-muted">t+{e.t.toFixed(1)}s</span> {e.text}
+              </li>
+            ))
+          )}
         </ol>
       </div>
     </div>
