@@ -1121,24 +1121,22 @@ button:disabled {
 @media (min-width: 64rem) {
   .infra {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    /* Compact stats and the event log stack beside the diagram, so both
+       columns end together with no stretched tiles. */
     grid-template-areas:
       "intro controls"
       "view stats"
-      "log log";
+      "view log";
+    grid-template-rows: auto auto 1fr;
     align-items: start;
     gap: var(--space-4) var(--space-6);
-  }
-
-  .infra-stats {
-    height: 100%;
-    grid-auto-rows: 1fr;
   }
 }
 
 .infra-stats div {
   display: grid;
-  align-content: center;
-  gap: var(--space-1);
+  align-content: start;
+  gap: 2px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1152,7 +1150,7 @@ button:disabled {
 
 .infra-stats dd {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   line-height: 1.2;
 }
 
