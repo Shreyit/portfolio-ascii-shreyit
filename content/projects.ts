@@ -88,6 +88,10 @@ export const projects: ProjectInput[] = [
     experience: "ml-lab",
     shortTitle: "Rinn Microcredit Risk",
     tagline: "ML for microloan default risk",
+    image: {
+      src: "/projects/rinn-microcredit-risk.webp",
+      alt: "ROC curves for five classifiers on the Rinn microloan test set; logistic regression reaches 0.888 AUC",
+    },
     showcase: 6,
     needsReview: false,
     source: "resume+github",

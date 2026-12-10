@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AsciiCanvas } from "@/components/ascii/AsciiCanvas";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
+import { InfraIntro } from "./InfraIntro";
 import { InfraPanel, type InfraStats } from "./InfraPanel";
 import { COLS, ROWS, createInfraScene, infraText } from "./scene";
 import {
@@ -84,6 +85,7 @@ export default function InfraLab({ idBase }: { idBase: string }) {
 
   return (
     <div ref={root} className="infra">
+      <InfraIntro />
       <div className="infra-view">
         {reducedMotion ? (
           <pre

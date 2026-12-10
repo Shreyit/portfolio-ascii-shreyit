@@ -1,6 +1,7 @@
 import { formatPeriod } from "@/components/ActivityList";
 import { LabPanel } from "@/components/LabPanel";
 import { experience } from "@/content";
+import { InfraIntro } from "./InfraIntro";
 import { InfraIsland } from "./InfraIsland";
 import { InfraPanel } from "./InfraPanel";
 import { infraText } from "./scene";
@@ -34,20 +35,11 @@ export function InfraSection() {
           </span>
         ) : null
       }
-      intro={
-        <>
-          <p className="lab-intro" data-scramble>
-            The pattern behind my internship backend: FastAPI on EC2 in an Auto
-            Scaling group behind a load balancer, static assets on S3 and
-            CloudFront, rolling releases. Push traffic, crash a server, ship a
-            new version. This is a teaching simulation, so the numbers are
-            illustrative, not production metrics.
-          </p>
-        </>
-      }
+      intro={null}
     >
       <InfraIsland idBase={ID}>
         <div className="infra">
+          <InfraIntro />
           <div className="infra-view">
             <pre
               className="infra-pre"

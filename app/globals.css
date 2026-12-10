@@ -485,7 +485,7 @@ body {
 /* Lab sections ----------------------------------------------------------- */
 
 .lab-section .lab-intro {
-  max-width: 68ch;
+  max-width: 62ch;
   color: var(--muted);
   margin-block: var(--space-2) var(--space-6);
 }
@@ -1046,44 +1046,97 @@ button:disabled {
 
 .infra {
   display: grid;
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "intro"
+    "controls"
+    "view"
+    "log"
+    "stats";
+  gap: var(--space-4);
 }
 
-@media (min-width: 64rem) {
-  .infra {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: start;
-  }
+.infra .infra-intro {
+  grid-area: intro;
+  margin: 0;
+  max-width: 62ch;
 }
 
 .infra-view {
+  grid-area: view;
+  min-width: 0;
+}
+
+/* The panel is only a grouping hook: its three blocks are placed directly
+   on the surrounding .infra grid. */
+.infra-panel {
+  display: contents;
+}
+
+.infra-controls {
+  grid-area: controls;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.infra-controls .ml-slider {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+/* Chips become grid cells so the controls keep the same 3-column rhythm. */
+.infra-controls .ml-chips {
+  display: contents;
+}
+
+.infra-controls .sql-reset {
+  grid-column: 1 / -1;
+}
+
+.infra-stats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.infra-log-block {
+  grid-area: log;
   min-width: 0;
 }
 
 .infra-pre {
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  font-size: clamp(0.5rem, 1.1vw, 0.8rem);
+  font-size: clamp(0.45rem, 0.9vw, 0.62rem);
   line-height: 1.2;
 }
 
-.infra-panel,
-.infra-controls {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.infra-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-3);
-  margin: 0;
+@media (min-width: 64rem) {
+  .infra {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    /* Compact stats and the event log stack beside the diagram, so both
+       columns end together with no stretched tiles. */
+    grid-template-areas:
+      "intro controls"
+      "view stats"
+      "view log";
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: var(--space-4) var(--space-6);
+  }
 }
 
 .infra-stats div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1098,6 +1151,7 @@ button:disabled {
 .infra-stats dd {
   margin: 0;
   font-size: var(--text-lg);
+  line-height: 1.2;
 }
 
 .infra-log-title {
@@ -1109,16 +1163,27 @@ button:disabled {
 
 .infra-log {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
   margin: 0;
   padding: 0;
-  min-height: 8lh;
+  max-height: 6lh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   font-size: var(--text-xs);
+  line-height: 1.6;
 }
 
 .infra-log li::before {
   content: none;
+}
+
+@media (max-width: 40rem) {
+  .infra-controls,
+  .infra-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Research & fieldwork --------------------------------------------------- */

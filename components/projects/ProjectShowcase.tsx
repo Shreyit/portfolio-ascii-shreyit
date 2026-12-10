@@ -41,12 +41,15 @@ export function ProjectShowcase({ projects }: { projects: Project[] }) {
               className={styles.row}
               style={toneStyle(i)}
               data-reveal
+              data-has-image={project.image ? "true" : "false"}
             >
-              <span className={styles.number}>
-                {String(i + 1).padStart(2, "0")}
-              </span>
               <div className={styles.lead}>
-                <h3 className={styles.title}>{project.title}</h3>
+                <h3 className={styles.title}>
+                  <span className={styles.number}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  {project.title}
+                </h3>
                 <p className={styles.meta}>
                   {project.pillar.map((p) => PILLAR_LABELS[p]).join(" · ")}
                   {period ? ` · ${period}` : ""}
@@ -54,37 +57,6 @@ export function ProjectShowcase({ projects }: { projects: Project[] }) {
                 {project.summary ? (
                   <p className={styles.summary}>{project.summary}</p>
                 ) : null}
-                {project.image ? (
-                  <figure className={styles.preview}>
-                    <div className={styles.chrome} aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                      <code>
-                        {project.links.live
-                          ? project.links.live.replace(/^https:\/\//, "")
-                          : project.slug}
-                      </code>
-                    </div>
-                    <div className={styles.shot}>
-                      {/* Pre-sized WebP, lazy: next/image would add its client runtime to the first-load bundle. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={project.image.src}
-                        alt={project.image.alt}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-                  </figure>
-                ) : null}
-              </div>
-              <div className={styles.detail}>
-                <ul className={styles.bullets}>
-                  {project.highlights.map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
                 {project.stack.length > 0 ? (
                   <ul role="list" className={styles.chips} aria-label="Stack">
                     {project.stack.map((tech) => (
@@ -106,6 +78,37 @@ export function ProjectShowcase({ projects }: { projects: Project[] }) {
                     </a>
                   ) : null}
                 </p>
+              </div>
+              {project.image ? (
+                <figure className={styles.preview}>
+                  <div className={styles.chrome} aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                    <code>
+                      {project.links.live
+                        ? project.links.live.replace(/^https:\/\//, "")
+                        : project.slug}
+                    </code>
+                  </div>
+                  <div className={styles.shot}>
+                    {/* Pre-sized WebP, lazy: next/image would add its client runtime to the first-load bundle. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={project.image.src}
+                      alt={project.image.alt}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                </figure>
+              ) : null}
+              <div className={styles.detail}>
+                <ul className={styles.bullets}>
+                  {project.highlights.map((h) => (
+                    <li key={h}>{h}</li>
+                  ))}
+                </ul>
               </div>
             </li>
           );
