@@ -6,7 +6,6 @@ import { AchievementList } from "@/components/achievements/AchievementList";
 import { ReceiptSection } from "@/components/receipt/ReceiptSection";
 import { PressSection } from "@/components/press/PressSection";
 import { TrainHero } from "@/components/hero/TrainHero";
-import { WhoamiSection } from "@/components/hero/WhoamiSection";
 import { InfraSection } from "@/components/infra/InfraSection";
 import { MapSection } from "@/components/map/MapSection";
 import { MlSection } from "@/components/ml/MlSection";
@@ -123,8 +122,6 @@ export default function Home() {
       <ReceiptSection />
 
       <PressSection />
-
-      <WhoamiSection />
     </>
   );
 }

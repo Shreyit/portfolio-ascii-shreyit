@@ -26,6 +26,7 @@ export const profile: Profile = {
     linkedin: "https://www.linkedin.com/in/shreyit-sinha",
     email: "sinhashreyit@gmail.com",
     collegeEmail: "m2024bsass027@stud.tiss.ac.in",
+    discord: "https://discord.com/users/755991243749720064",
   },
   // Headline and location are still unwritten.
   needsReview: true,

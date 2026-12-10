@@ -43,6 +43,7 @@ export const profileSchema = z.object({
     linkedin: httpsUrl.nullable(),
     email: z.string().email().nullable(),
     collegeEmail: z.string().email().nullable(),
+    discord: httpsUrl.nullable().default(null),
   }),
   needsReview: z.boolean(),
 });

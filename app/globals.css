@@ -91,7 +91,6 @@
   --key: #111a20;
   --cart-hi: #1e2c35;
   --cart-lo: #111a20;
-  --portrait-ink: #e9c2ad;
   --flash: #fff;
 
   color-scheme: dark;
@@ -1774,63 +1773,6 @@ button:disabled {
   }
 }
 
-/* ~/whoami: the live avatar near the end of the page. */
-.whoami-body {
-  display: grid;
-  gap: var(--space-6);
-  align-items: center;
-  margin-top: var(--space-6);
-}
-
-@media (min-width: 48rem) {
-  .whoami-body {
-    grid-template-columns: minmax(16rem, 26rem) minmax(0, 1fr);
-  }
-}
-
-.whoami-text {
-  display: grid;
-  gap: var(--space-3);
-  max-width: 36rem;
-}
-
-.whoami-prompt .t-prompt {
-  margin-right: 1ch;
-}
-
-.whoami-hint {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.portrait-wrap {
-  position: relative;
-  width: min(100%, 26rem);
-  justify-self: center;
-}
-
-/* The bottom dissolves into the page instead of ending on a hard line: an
-   overlay, not a mask, so the live canvas under it composites cheaply. */
-.portrait-wrap::after {
-  content: "";
-  position: absolute;
-  inset: 62% 0 0;
-  background: linear-gradient(to top, var(--bg) 4%, transparent);
-  pointer-events: none;
-}
-
-.portrait-art {
-  border: 0;
-  background: transparent;
-  cursor: crosshair;
-}
-
-/* Static braille fallback: a warm skin tone, close to the canvas's
-   natural colours. */
-.portrait-art .ascii-pre {
-  color: var(--portrait-ink);
-}
-
 .hero-role {
   margin: var(--space-4) 0 0;
   font-size: var(--text-lg);
@@ -2154,9 +2096,11 @@ main h2 {
    scrolling stutter, and dropping it mid-scroll made the panels pop. This
    looks the same at rest, while scrolling and on every effects tier. */
 :root {
+  /* Translucent enough that the scene behind a panel lights its edges
+     (no backdrop blur: that costs a full repaint per scrolled frame). */
   --acrylic-tint: color-mix(
     in srgb,
-    color-mix(in srgb, var(--bg) 65%, var(--surface)) 88%,
+    color-mix(in srgb, var(--bg) 65%, var(--surface)) 80%,
     transparent
   );
   --acrylic-sheen: linear-gradient(155deg, var(--sheen), transparent 35%);
@@ -3421,7 +3365,7 @@ body {
   }
 }
 
-[data-party] .portrait-art {
+[data-party] .train-art {
   animation: party-hue 1.2s linear infinite;
 }
 
@@ -3432,7 +3376,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-party] .portrait-art {
+  [data-party] .train-art {
     animation: none;
   }
 }
@@ -3460,13 +3404,17 @@ html {
 
 .interlude {
   position: relative;
-  z-index: 0;
   width: 100vw;
   margin-inline: calc(50% - 50vw);
-  /* Overlap the sections above and below: the scene's masked edges sit
-     behind them, so it reads as backdrop rather than a band. */
-  margin-block: -5rem;
+  /* The scene runs up under the translucent panel above (its sky and light
+     glow through it) and just tucks under the one below. */
+  margin-top: -10rem;
+  margin-bottom: -3rem;
   pointer-events: none;
+}
+
+.interlude-frame {
+  z-index: 0;
 }
 
 .interlude-frame,
@@ -3506,20 +3454,19 @@ html {
 
 .interlude-frame::before {
   top: 0;
-  height: 20%;
+  height: 10%;
   background: linear-gradient(to bottom, var(--bg), transparent);
 }
 
 .interlude-frame::after {
   bottom: 0;
-  height: 22%;
+  height: 12%;
   background: linear-gradient(to top, var(--bg), transparent);
 }
 
 /* CRT treatment (SceneDef.frame = "crt"): static layers over the canvas,
-   painted once and composited — scanlines, a barrel-shaped vignette and a
-   rounded glass inset. No filter, no blur, no blend modes. The feathered
-   edges move into the same ::before layer, shorter so the HUD stays clear. */
+   painted once and composited: full-bleed scanlines plus the top and bottom
+   feather, so the scene still runs edge to edge. No filter or blur. */
 .interlude-frame[data-frame="crt"]::before {
   inset: 0;
   height: auto;
@@ -3527,35 +3474,19 @@ html {
     linear-gradient(
       to bottom,
       var(--bg),
-      transparent 9%,
-      transparent 91%,
+      transparent 12%,
+      transparent 88%,
       var(--bg)
-    ),
-    radial-gradient(
-      ellipse 115% 100% at 50% 50%,
-      transparent 58%,
-      rgb(3 1 12 / 0.38) 84%,
-      rgb(3 1 12 / 0.7) 100%
     ),
     repeating-linear-gradient(
       to bottom,
-      rgb(0 0 0 / 0.2) 0 1px,
+      rgb(0 0 0 / 0.18) 0 1px,
       transparent 1px 3px
     );
 }
 
 .interlude-frame[data-frame="crt"]::after {
-  inset: 7% 1.25%;
-  height: auto;
-  border-radius: 2.2% / 5%;
-  box-shadow:
-    inset 0 0 0 1px rgb(200 190 255 / 0.06),
-    inset 0 0 3rem rgb(3 1 12 / 0.45);
-  background: radial-gradient(
-    ellipse 60% 30% at 50% 0%,
-    rgb(200 185 255 / 0.07),
-    transparent 70%
-  );
+  display: none;
 }
 
 .interlude-meta {
@@ -3580,37 +3511,58 @@ html {
   content: "· ";
 }
 
-/* The model behind the scene shows when you engage with it. */
-.interlude-model {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  flex-basis: 100%;
-  padding: 0;
-  list-style: none;
-  opacity: 0;
-  transform: translateY(-4px);
-  transition:
-    opacity var(--duration-base) var(--ease-out),
-    transform var(--duration-base) var(--ease-out);
+/* "[?] how it works": the model behind a scene, in a small pop-up card. */
+.interlude-how {
+  position: relative;
 }
 
-.interlude-model li::before {
-  content: "› ";
+.interlude-how > summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 0 0.5em;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+.interlude-how > summary::-webkit-details-marker {
+  display: none;
+}
+
+.interlude-how > summary:hover,
+.interlude-how[open] > summary {
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+}
+
+.interlude-model {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  gap: var(--space-1);
+  width: min(40rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  list-style: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: var(--shadow-panel);
+  color: var(--fg);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.interlude-model::before {
+  content: "+-- model ";
   color: var(--accent);
 }
 
-.interlude:hover .interlude-model,
-.interlude:focus-within .interlude-model {
-  opacity: 1;
-  transform: none;
-}
-
-@media (hover: none) {
-  .interlude-model {
-    opacity: 1;
-    transform: none;
-  }
+.interlude-model li::before {
+  content: "> ";
+  color: var(--accent);
 }
 
 /* Blinking prompt cursor: a CSS step animation, so the hero needs no JS
@@ -3722,7 +3674,6 @@ html {
   --key: #3d424d;
   --cart-hi: #f1ece1;
   --cart-lo: #dcd5c5;
-  --portrait-ink: #8c4f33;
   --flash: #9a5a00;
 
   color-scheme: light;
@@ -3776,8 +3727,7 @@ html {
 
 /* Captions sit over the dark window's lower edge: paper tags keep them
    legible wherever the mask leaves them. */
-:root[data-theme="light"] .interlude-meta > :not(.interlude-model),
-:root[data-theme="light"] .interlude-model li {
+:root[data-theme="light"] .interlude-meta > :not(.interlude-how) {
   padding: 0.1em 0.55em;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
@@ -3785,18 +3735,6 @@ html {
 
 :root[data-theme="light"] .interlude-hint::before {
   content: "";
-}
-
-/* The photo's palette is high-key (made for a dark page): deepen it so the
-   face holds on paper instead of bleaching out (filter in PortraitArt). */
-:root[data-theme="light"] .portrait-art canvas {
-  filter: url(#portrait-ink) saturate(1.3);
-}
-
-.portrait-ink-filter {
-  position: absolute;
-  width: 0;
-  height: 0;
 }
 
 /* Theme dissolve overlay (lib/theme/transition.ts). */
