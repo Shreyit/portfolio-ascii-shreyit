@@ -1,17 +1,8 @@
 {
   "width": 270,
   "height": 360,
-  "angles": [
-    -18,
-    -9,
-    0,
-    9,
-    18
-  ],
-  "outfits": [
-    "kurta",
-    "scarf"
-  ],
+  "angles": [-18, -9, 0, 9, 18],
+  "outfits": ["kurta", "scarf"],
   "palette": [
     "#150a08",
     "#14110e",
