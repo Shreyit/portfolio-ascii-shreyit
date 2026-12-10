@@ -1410,10 +1410,19 @@ button:disabled {
 }
 
 .portrait-wrap {
+  position: relative;
   width: min(100%, 30rem);
   justify-self: center;
-  /* The bottom dissolves into the page instead of ending on a hard line. */
-  mask-image: linear-gradient(to bottom, #000 62%, transparent 98%);
+}
+
+/* The bottom dissolves into the page instead of ending on a hard line: an
+   overlay, not a mask, so the live canvas under it composites cheaply. */
+.portrait-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 62% 0 0;
+  background: linear-gradient(to top, var(--bg) 4%, transparent);
+  pointer-events: none;
 }
 
 .portrait-art {
@@ -3084,6 +3093,7 @@ html {
 }
 
 .interlude-frame {
+  position: relative;
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -3092,13 +3102,30 @@ html {
   border: 0;
   border-radius: 0;
   background: transparent;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 18%,
-    #000 80%,
-    transparent
-  );
+}
+
+/* Feathered top and bottom: page-coloured gradients laid over the canvas.
+   (A mask-image on a canvas that redraws 30 times a second makes the
+   browser re-composite the whole masked layer every frame.) */
+.interlude-frame::before,
+.interlude-frame::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.interlude-frame::before {
+  top: 0;
+  height: 20%;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+}
+
+.interlude-frame::after {
+  bottom: 0;
+  height: 22%;
+  background: linear-gradient(to top, var(--bg), transparent);
 }
 
 .interlude-meta {

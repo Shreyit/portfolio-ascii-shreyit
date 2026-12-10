@@ -46,6 +46,8 @@ interface AsciiCanvasProps {
    * simulation for it, which is too slow for the main thread).
    */
   placeholder?: string;
+  /** Cap on device pixels per CSS pixel (full-width scenes use 1). */
+  maxDpr?: number;
   /**
    * Keep the live canvas under prefers-reduced-motion instead of swapping
    * in the static frame. The scene must then hold still on its own (draw
@@ -70,6 +72,7 @@ export function AsciiCanvas({
   extraColors,
   localPalette = false,
   placeholder,
+  maxDpr = 2,
   keepWhenReduced = false,
 }: AsciiCanvasProps) {
   // Static frame is computed with a plain grid — runs on the server and
@@ -166,7 +169,7 @@ export function AsciiCanvas({
       const fontFamily = getComputedStyle(figure).fontFamily;
       renderer = new CanvasRenderer(canvas, grid, {
         fontFamily,
-        maxDpr: 2,
+        maxDpr,
         transparent,
         extraColors,
         localPalette,
@@ -295,6 +298,7 @@ export function AsciiCanvas({
     extraColors,
     localPalette,
     keepWhenReduced,
+    maxDpr,
   ]);
 
   const style = {
