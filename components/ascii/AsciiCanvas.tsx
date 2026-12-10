@@ -38,6 +38,8 @@ interface AsciiCanvasProps {
   transparent?: boolean;
   /** Extra palette colours from index EXTRA_BASE (keep the array stable). */
   extraColors?: readonly string[];
+  /** Read theme tokens from the canvas instead of <html>. */
+  localPalette?: boolean;
   /**
    * Placeholder text shown until the canvas is ready. When given, the
    * scene's static frame is not computed here (some scenes warm up a
@@ -60,6 +62,7 @@ export function AsciiCanvas({
   className,
   transparent = false,
   extraColors,
+  localPalette = false,
   placeholder,
 }: AsciiCanvasProps) {
   // Static frame is computed with a plain grid — runs on the server and
@@ -159,6 +162,7 @@ export function AsciiCanvas({
         maxDpr: 2,
         transparent,
         extraColors,
+        localPalette,
       });
       void renderer
         .init(canvas.clientWidth, canvas.clientHeight)
@@ -272,7 +276,7 @@ export function AsciiCanvas({
       renderer = null;
       untrackStats();
     };
-  }, [scene, cols, rows, fps, transparent, extraColors]);
+  }, [scene, cols, rows, fps, transparent, extraColors, localPalette]);
 
   const style = {
     "--ascii-cols": cols,

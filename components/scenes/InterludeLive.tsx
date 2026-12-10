@@ -104,6 +104,7 @@ export default function InterludeLive({
           label={caption}
           className="interlude-stage"
           extraColors={def.colors}
+          localPalette
           placeholder={cols === INTERLUDE.cols ? staticText : ""}
         />
       ) : (

@@ -137,7 +137,7 @@
   vertical-align: 0.05em;
 }
 .dot {
-  background: #fff;
+  background: var(--flash);
 }
 .dotOff {
   background: transparent;
@@ -179,7 +179,7 @@
   text-shadow: 0 0 6px color-mix(in srgb, var(--tone-teal) 60%, transparent);
 }
 .shine {
-  color: #fff;
+  color: var(--flash);
   font-weight: 700;
 }
 .blush {
@@ -215,9 +215,9 @@
   font-weight: 700;
 }
 .flash {
-  color: #fff;
+  color: var(--flash);
   font-weight: 700;
-  text-shadow: 0 0 10px #fff;
+  text-shadow: 0 0 10px var(--flash);
 }
 .confetti {
   font-weight: 700;

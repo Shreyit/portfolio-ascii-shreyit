@@ -161,6 +161,8 @@ test("no horizontal overflow at 360px and no console errors", async ({
 });
 
 test("glyphs are visible against the dark background", async ({ page }) => {
+  // The site follows the system theme; this check is about the dark one.
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/lab/ascii?asciiStats");
   await expect
     .poll(async () => (await statsAt(page, 0))?.frames ?? 0, {

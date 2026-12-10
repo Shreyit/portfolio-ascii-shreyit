@@ -19,17 +19,32 @@ export function PortraitArt() {
     aspectRatio: `${PORTRAIT_COLS * 0.6} / ${PORTRAIT_ROWS * 1.2}`,
   } as CSSProperties;
   return (
-    <PortraitIsland>
-      <figure
-        className="ascii-figure portrait-art"
-        style={style}
-        role="img"
-        aria-label={PORTRAIT_LABEL}
-      >
-        <pre aria-hidden="true" className="ascii-pre">
-          {grid.toPlainText()}
-        </pre>
-      </figure>
-    </PortraitIsland>
+    <>
+      {/* Light theme only (globals.css): the canvas draws its high-key
+          photo palette in sub-pixel glyphs, mostly transparent; on paper
+          that bleaches out, so this lifts coverage and deepens the ink. */}
+      <svg className="portrait-ink-filter" aria-hidden="true" focusable="false">
+        <filter id="portrait-ink" colorInterpolationFilters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0.6" />
+            <feFuncG type="linear" slope="0.6" />
+            <feFuncB type="linear" slope="0.6" />
+            <feFuncA type="linear" slope="3" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
+      <PortraitIsland>
+        <figure
+          className="ascii-figure portrait-art"
+          style={style}
+          role="img"
+          aria-label={PORTRAIT_LABEL}
+        >
+          <pre aria-hidden="true" className="ascii-pre">
+            {grid.toPlainText()}
+          </pre>
+        </figure>
+      </PortraitIsland>
+    </>
   );
 }
