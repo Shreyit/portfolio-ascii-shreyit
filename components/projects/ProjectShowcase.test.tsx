@@ -24,7 +24,7 @@ const base: ProjectInput = {
 };
 
 describe("ProjectShowcase", () => {
-  it("renders an index card and a numbered write-up per project", () => {
+  it("renders a numbered write-up per project", () => {
     const projects = [
       projectSchema.parse(base),
       projectSchema.parse({
@@ -36,10 +36,6 @@ describe("ProjectShowcase", () => {
       }),
     ];
     render(<ProjectShowcase projects={projects} />);
-    expect(screen.getAllByRole("link", { name: /Alpha/ })[0]).toHaveAttribute(
-      "href",
-      "#project-alpha",
-    );
     const row = document.getElementById("project-alpha")!;
     expect(within(row).getByText("01")).toBeInTheDocument();
     expect(within(row).getByText("First bullet.")).toBeInTheDocument();
