@@ -5,7 +5,7 @@ import styles from "./ContactLinks.module.css";
 const stripProtocol = (url: string) => url.replace(/^https?:\/\//, "");
 
 export function ContactLinks() {
-  const { github, linkedin, email, collegeEmail } = profile.links;
+  const { github, linkedin, email, collegeEmail, discord } = profile.links;
 
   const entries = [
     email
@@ -29,6 +29,14 @@ export function ContactLinks() {
           label: "github",
           text: stripProtocol(github),
           href: github,
+          external: true,
+        }
+      : null,
+    discord
+      ? {
+          label: "discord",
+          text: "discord.com/users/shreyit",
+          href: discord,
           external: true,
         }
       : null,

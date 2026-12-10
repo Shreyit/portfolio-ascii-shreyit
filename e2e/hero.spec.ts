@@ -57,30 +57,12 @@ test("the live window loads after the page is idle, moves, and drives the HUD", 
   expect(speed).toBeLessThanOrEqual(99);
 });
 
-test("the avatar lives at the bottom of the page, before the footer", async ({
+test("the hero has no floating cards and no separate avatar section", async ({
   page,
 }) => {
   await page.goto("/");
-  const whoami = page.locator("#whoami");
-  await expect(
-    whoami.getByRole("img", { name: /Portrait of Shreyit Sinha/ }),
-  ).toHaveCount(1);
-  const order = await page.evaluate(() => {
-    const press = document.querySelector("#press")!;
-    const who = document.querySelector("#whoami")!;
-    return (
-      press.compareDocumentPosition(who) & Node.DOCUMENT_POSITION_FOLLOWING
-    );
-  });
-  expect(order).toBeTruthy();
   await expect(page.locator(".hero-card")).toHaveCount(0);
-
-  await whoami.scrollIntoViewIfNeeded();
-  await expect(whoami.locator("[data-portrait-ready]")).toHaveAttribute(
-    "data-portrait-ready",
-    "true",
-    { timeout: 15000 },
-  );
+  await expect(page.locator("#whoami")).toHaveCount(0);
 });
 
 test.describe("with reduced motion", () => {

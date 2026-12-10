@@ -49,11 +49,14 @@ export function SceneInterlude({ id }: { id: SceneId }) {
       <div className="interlude-meta">
         <span className="interlude-title">~/scenes/{def.id}</span>
         <span className="interlude-hint">{def.hint}</span>
-        <ul className="interlude-model">
-          {def.physics.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <details className="interlude-how">
+          <summary>[?] how it works</summary>
+          <ul className="interlude-model">
+            {def.physics.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
       </div>
     </aside>
   );
