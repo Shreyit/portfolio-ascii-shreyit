@@ -201,6 +201,16 @@ body {
   font-size: var(--text-lg);
 }
 
+/* Cursor scramble: SplitText wraps each character in an inline-block span.
+   The page is already monospaced, so one glyph cell per character keeps the
+   line from reflowing while the scrambled glyphs change. */
+.scramble-char {
+  display: inline-block;
+  min-width: 1ch;
+  white-space: pre;
+  font-variant-ligatures: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

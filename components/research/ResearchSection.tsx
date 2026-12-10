@@ -25,7 +25,7 @@ export function ResearchSection() {
       title="Research & fieldwork"
       command="~/research/fieldwork"
       intro={
-        <p className="lab-intro">
+        <p className="lab-intro" data-scramble>
           Analytics that starts in the field: household and resident surveys in
           Uttarakhand and Maharashtra, turned into indices people can act on.
           Hover the stages, the grids and the matrix.

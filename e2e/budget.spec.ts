@@ -9,10 +9,11 @@ import { join } from "node:path";
 //   own, gsap/lenis ≈28 KB, plus a little headroom.
 // - Total: everything loaded by network idle, including deferred
 //   enhancements (the hero animation starts after load, when the browser is
-//   idle, the scroll-motion layer with ScrollTrigger ≈20 KB, and the
-//   full-resolution ASCII portrait with its characters and colours ≈22 KB). Lazy labs below the fold load only
-//   when scrolled to and are not counted here.
-const TOTAL_BUDGET_KB = 235;
+//   idle, the scroll-motion layer with ScrollTrigger ≈20 KB, the
+//   full-resolution ASCII portrait with its characters and colours ≈22 KB,
+//   and the cursor-scramble SplitText/ScrambleText chunk ≈8 KB). Lazy labs
+//   below the fold load only when scrolled to and are not counted here.
+const TOTAL_BUDGET_KB = 240;
 const TARGETS = [
   // The visitor-facing page.
   { path: "/", criticalKb: 170 },

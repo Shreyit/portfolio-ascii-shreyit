@@ -24,7 +24,7 @@ export function MlSection() {
       title="ML laboratory"
       command="~/labs/rinn.ipynb"
       intro={
-        <p className="lab-intro">
+        <p className="lab-intro" data-scramble>
           Rinn, a microcredit default-risk study, taken apart. Every number is
           the study&apos;s own saved output. Compare models, move the decision
           threshold, and watch a model start to memorise.

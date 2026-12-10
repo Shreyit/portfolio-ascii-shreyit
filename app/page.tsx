@@ -61,7 +61,7 @@ export default function Home() {
         <div className="hero-text">
           <HeroArt />
           <HeroHeading />
-          <p className="tagline">
+          <p className="tagline" data-scramble>
             {profile.degree} · {profile.institution}
           </p>
         </div>

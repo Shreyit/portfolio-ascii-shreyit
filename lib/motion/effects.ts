@@ -3,6 +3,7 @@ import { scramble } from "./scramble";
 import { startGovernor } from "@/lib/perf/governor";
 import { startCursor } from "./cursor";
 import { startQuirks } from "./quirks";
+import { startTextScramble } from "./scramble-cursor";
 
 const REVEAL = "[data-reveal], .lab-section, .content-section > h2";
 
@@ -98,7 +99,18 @@ export async function startEffects(): Promise<() => void> {
   };
   document.addEventListener("pointermove", onMove, { passive: true });
 
+  // SplitText + ScrambleText load behind their own chunk; the field effect is
+  // an enhancement, so a failed import must not take the page down.
+  let disposed = false;
+  void startTextScramble()
+    .then((cleanup) => {
+      if (disposed) cleanup();
+      else cleanups.push(cleanup);
+    })
+    .catch(() => {});
+
   return () => {
+    disposed = true;
     ctx.revert();
     for (const c of cleanups) c();
     document.removeEventListener("pointerover", onNav);
