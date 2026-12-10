@@ -15,16 +15,6 @@ const PILLAR_LABELS: Record<Pillar, string> = {
 // One hue per showcase slot, in order, so the index strip and the rows agree.
 const TONES: Tone[] = ["amber", "teal", "sky", "lime", "rose", "violet"];
 
-// Tiny ASCII badges for the index cards, keyed by slug; a generic one else.
-const BADGES: Record<string, string> = {
-  "nyc-taxi-ml": "[=o=]",
-  "nainital-tourism-vulnerability-dashboard": "[/^\\]",
-  "egypt-co2-dashboard": "[▁▃▅]",
-  "habitat-suitability": "[*^*]",
-  "blitz-4-0": "[ ϟ ]",
-  "rinn-microcredit-risk": "[◊₹◊]",
-};
-
 const toneStyle = (i: number) =>
   ({ "--tone": `var(--tone-${TONES[i % TONES.length]})` }) as CSSProperties;
 
@@ -36,32 +26,10 @@ function primaryLink(project: Project): { label: string; href: string } | null {
   return project.cta;
 }
 
-/** The "Selected projects" index strip followed by one write-up per project. */
+/** One numbered write-up per project (the deck above is the index). */
 export function ProjectShowcase({ projects }: { projects: Project[] }) {
   return (
     <div className={styles.showcase}>
-      <ul role="list" className={styles.index}>
-        {projects.map((project, i) => (
-          <li key={project.slug} style={toneStyle(i)}>
-            <a
-              className={`spot ${styles.indexCard}`}
-              href={`#project-${project.slug}`}
-            >
-              <span className={styles.badge} aria-hidden="true">
-                {BADGES[project.slug] ?? "[ · ]"}
-              </span>
-              <span className={styles.indexTitle}>
-                {project.shortTitle ?? project.title}
-              </span>
-              <span className={styles.indexTagline}>{project.tagline}</span>
-              <span className={styles.indexMore}>
-                read more <span aria-hidden="true">↓</span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-
       <ol className={styles.rows}>
         {projects.map((project, i) => {
           const link = primaryLink(project);

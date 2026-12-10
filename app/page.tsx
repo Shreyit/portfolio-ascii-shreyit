@@ -1,5 +1,6 @@
 import { ActivityList } from "@/components/ActivityList";
 import { HeroHeading } from "@/components/HeroHeading";
+import { DeckSection } from "@/components/deck/DeckSection";
 import { ProjectShowcase } from "@/components/projects/ProjectShowcase";
 import { AchievementList } from "@/components/achievements/AchievementList";
 import { ReceiptSection } from "@/components/receipt/ReceiptSection";
@@ -99,6 +100,12 @@ export default function Home() {
 
       <section className="content-section" aria-labelledby="projects-heading">
         <h2 id="projects-heading">Selected projects</h2>
+        <DeckSection
+          projects={showcaseProjects()}
+          achievements={achievements}
+          certifications={certifications}
+          related={projects}
+        />
         <ProjectShowcase projects={showcaseProjects()} />
       </section>
 

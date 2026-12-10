@@ -1,0 +1,574 @@
+.deck {
+  --deck-back: #15111f;
+  --deck-ink: var(--tone-amber);
+  --deck-glint: var(--tone-violet);
+  margin-block: var(--space-4) var(--space-8);
+}
+
+/* No-JS list ------------------------------------------------------------ */
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listItem {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.listItem p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+.listNumeral {
+  min-width: 2.5ch;
+  color: var(--tone);
+  font-family: var(--font-pixel), var(--font-mono);
+}
+
+.listKind {
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.listTitle {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--fg);
+}
+
+.listMeta {
+  color: var(--tone) !important;
+}
+
+.listLink {
+  display: inline-block;
+  margin-top: 0.25rem;
+  margin-right: var(--space-3);
+}
+
+/* Controls ------------------------------------------------------------- */
+.table {
+  position: relative;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.keys,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.keycap,
+.backKey,
+.chip {
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.1rem;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.keycap kbd,
+.backKey kbd {
+  display: inline-block;
+  min-width: 1.9em;
+  margin-right: 0.35em;
+  padding: 0.05rem 0.4rem;
+  font: inherit;
+  text-align: center;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  background: var(--surface);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.keycap kbd::before,
+.backKey kbd::before {
+  content: "[";
+  color: var(--muted);
+}
+
+.keycap kbd::after,
+.backKey kbd::after {
+  content: "]";
+  color: var(--muted);
+}
+
+.keycap:hover,
+.backKey:hover,
+.chip:hover {
+  color: var(--fg);
+}
+
+.keycap:hover kbd,
+.backKey:hover kbd {
+  border-color: var(--deck-ink);
+}
+
+.keycap:active kbd,
+.backKey:active kbd {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  margin-bottom: 2px;
+}
+
+.chip {
+  padding: 0.15rem 0.6rem;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+}
+
+.chip[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--deck-ink);
+  border: 1px solid var(--deck-ink);
+}
+
+/* Stage ---------------------------------------------------------------- */
+.stage {
+  position: relative;
+  height: var(--stage-h);
+  overflow: hidden;
+  transition: height 450ms var(--ease-in-out);
+  perspective: 1400px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(
+      ellipse 70% 55% at 50% 62%,
+      color-mix(in srgb, var(--tone-violet) 9%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+  touch-action: pan-y;
+}
+
+.dial {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--apex) + var(--card-h) * 0.8);
+  width: min(1000px, 130%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotateX(66deg);
+  color: color-mix(in srgb, var(--deck-ink) 38%, var(--muted));
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+.dial svg {
+  width: 100%;
+  height: 100%;
+  animation: turn 180s linear infinite;
+}
+
+.stage[data-picked="true"] .dial {
+  opacity: 0.25;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fan {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.card {
+  position: absolute;
+  left: 50%;
+  top: var(--apex);
+  width: var(--card-w);
+  height: var(--card-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  backface-visibility: hidden;
+  /* Hidden until GSAP places it. */
+  opacity: 0;
+}
+
+.lift {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  box-shadow:
+    0 10px 24px rgb(0 0 0 / 0.65),
+    0 0 0 1px color-mix(in srgb, var(--deck-ink) 30%, transparent);
+  transition:
+    transform 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out);
+}
+
+.back {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+}
+
+.card:hover .lift,
+.card:focus-visible .lift {
+  transform: translateY(-12px);
+  box-shadow:
+    0 18px 30px rgb(0 0 0 / 0.7),
+    0 0 0 1px var(--deck-ink),
+    0 0 22px color-mix(in srgb, var(--deck-ink) 35%, transparent);
+}
+
+.card:focus-visible {
+  outline: none;
+}
+
+.card:focus-visible .lift {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.proxy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The picked card ------------------------------------------------------- */
+.dialog {
+  position: absolute;
+  left: 50%;
+  top: var(--face-y);
+  z-index: 200;
+  width: var(--face-w);
+  height: var(--face-h);
+  outline: none;
+}
+
+.backKey {
+  position: absolute;
+  left: calc(100% + var(--space-4));
+  bottom: 0;
+  white-space: nowrap;
+}
+
+.face {
+  --ink: var(--tone);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  overflow: hidden;
+  padding: 7px;
+  border-radius: 12px;
+  color: var(--fg);
+  background:
+    radial-gradient(
+      circle at 50% 0%,
+      color-mix(in srgb, var(--ink) 14%, transparent),
+      transparent 60%
+    ),
+    #0d0c14;
+  box-shadow:
+    0 30px 70px rgb(0 0 0 / 0.8),
+    0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent),
+    inset 0 0 0 5px #0d0c14,
+    inset 0 0 0 6px color-mix(in srgb, var(--ink) 35%, transparent);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.face::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    105deg,
+    transparent 38%,
+    color-mix(in srgb, var(--ink) 22%, transparent) 47%,
+    rgb(255 255 255 / 0.14) 50%,
+    color-mix(in srgb, var(--ink) 22%, transparent) 53%,
+    transparent 62%
+  );
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.face[data-glow="on"]::after {
+  animation: sweep 1.1s var(--ease-out) forwards;
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.faceTop {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0 0.2rem;
+  color: var(--ink);
+}
+
+.numeral {
+  font-family: var(--font-pixel), var(--font-mono);
+  font-size: var(--text-base);
+  letter-spacing: 0.12em;
+}
+
+.faceBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-height: 0;
+  padding: 0 0.7rem;
+  overflow: hidden;
+}
+
+.faceBody p {
+  margin: 0;
+}
+
+.shot {
+  position: relative;
+  flex: 0 0 auto;
+  height: 28%;
+  min-height: 4.5rem;
+  margin: 0.1rem 0 0.2rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #000;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  filter: grayscale(1) contrast(1.7) brightness(1.05);
+}
+
+/* A dot screen over the photo, tinted with the card's hue. */
+.shot::before,
+.shot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shot::before {
+  background: var(--ink);
+  mix-blend-mode: multiply;
+}
+
+.shot::after {
+  background: radial-gradient(circle, transparent 0.85px, #0d0c14 1.35px);
+  background-size: 3px 3px;
+}
+
+.kind {
+  color: var(--muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.faceTitle {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.tagline {
+  color: var(--muted);
+}
+
+.meta {
+  color: var(--ink);
+}
+
+.result {
+  font-family: var(--font-pixel), var(--font-mono);
+  font-size: var(--text-xl);
+  color: var(--ink);
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0;
+}
+
+.numbers div {
+  padding: 0.25rem 0.4rem;
+  border: 1px dashed color-mix(in srgb, var(--ink) 40%, transparent);
+  border-radius: 4px;
+}
+
+.numbers dt {
+  color: var(--muted);
+  font-size: 0.62rem;
+}
+
+.numbers dd {
+  margin: 0;
+  font-family: var(--font-pixel), var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack li {
+  padding: 0 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 0.62rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  margin-top: auto !important;
+}
+
+.links a {
+  color: var(--ink);
+}
+
+.centred {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 100%;
+  text-align: center;
+}
+
+.sigil {
+  flex: 0 0 auto;
+  width: 30%;
+  margin-bottom: 0.3rem;
+  opacity: 0.9;
+}
+
+.note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin-top: 0.3rem !important;
+  padding-top: 0.45rem;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+  color: var(--muted);
+}
+
+.when {
+  font-family: var(--font-pixel), var(--font-mono);
+  color: var(--ink);
+  letter-spacing: 0.08em;
+}
+
+.band {
+  margin: 0.35rem 0.3rem 0.25rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  text-align: center;
+  font-family: var(--font-pixel), var(--font-mono);
+  letter-spacing: 0.3em;
+  color: var(--ink);
+}
+
+/* Phones: the "back" key sits under the card instead of beside it. */
+@media (max-width: 560px) {
+  .controls {
+    justify-content: flex-start;
+  }
+
+  .chips {
+    gap: 0.3rem;
+  }
+
+  /* The smaller face has no room for the write-up line. */
+  .note {
+    display: none;
+  }
+
+  .chip {
+    padding: 0.1rem 0.45rem;
+    font-size: 0.7rem;
+  }
+
+  .backKey {
+    left: 50%;
+    bottom: auto;
+    top: calc(100% + 4px);
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dial svg {
+    animation: none;
+  }
+
+  .face[data-glow="on"]::after {
+    animation: none;
+  }
+
+  .lift,
+  .stage {
+    transition: none;
+  }
+}

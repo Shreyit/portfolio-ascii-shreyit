@@ -140,6 +140,18 @@ describe("sound engine", () => {
     expect(ctx.created).toBe(afterSfx);
   });
 
+  it("synthesizes the card sounds (riffle, deal, flip)", () => {
+    vi.useFakeTimers();
+    const engine = createSoundEngine();
+    engine.unlock();
+    const ctx = lastCtx();
+    for (const kind of ["riffle", "deal", "flip"] as const) {
+      const before = ctx.created;
+      engine.sfx(kind);
+      expect(ctx.created, kind).toBeGreaterThan(before);
+    }
+  });
+
   it("is silent while disabled and resumes when enabled", () => {
     vi.useFakeTimers();
     const engine = createSoundEngine();
