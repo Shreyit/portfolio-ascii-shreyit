@@ -21,6 +21,8 @@ export function InterludeStage(props: {
   id: SceneId;
   caption: string;
   staticText: string;
+  /** Display treatment from the scene (data-frame on the stage). */
+  frame?: "crt";
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -43,7 +45,7 @@ export function InterludeStage(props: {
 
   if (Live && !reduced) return <Live {...props} />;
   return (
-    <div ref={ref} className="interlude-frame">
+    <div ref={ref} className="interlude-frame" data-frame={props.frame}>
       {props.children}
     </div>
   );
