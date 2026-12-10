@@ -170,3 +170,91 @@ describe("sound engine", () => {
     expect(ctx.created).toBeGreaterThan(before);
   });
 });
+
+describe("music", () => {
+  it("creates nothing before unlock and keeps the level for later", async () => {
+    vi.useFakeTimers();
+    const engine = createSoundEngine();
+    engine.music(0.8);
+    expect(FakeAudioContext.instances).toHaveLength(0);
+    expect(engine.beatPosition()).toBeNull();
+
+    engine.unlock();
+    const ctx = lastCtx();
+    await Promise.resolve();
+    expect(ctx.created).toBeGreaterThan(5);
+    expect(engine.beatPosition()).not.toBeNull();
+  });
+
+  it("stays silent at level 0 and reads beats off the audio clock", async () => {
+    vi.useFakeTimers();
+    const engine = createSoundEngine();
+    engine.unlock();
+    const ctx = lastCtx();
+    await Promise.resolve();
+    const base = ctx.created;
+    engine.music(0);
+    expect(ctx.created).toBe(base);
+    expect(engine.beatPosition()).toBeNull();
+
+    engine.music(1);
+    expect(ctx.created).toBeGreaterThan(base);
+    // The first downbeat lands just after the graph is built.
+    ctx.currentTime = 0.06 + 0.48 * 3;
+    expect(engine.beatPosition()).toBeCloseTo(3, 6);
+    // The scheduler places notes as the clock advances.
+    const before = ctx.created;
+    vi.advanceTimersByTime(50);
+    expect(ctx.created).toBeGreaterThan(before);
+  });
+
+  it("does not touch the beds", async () => {
+    vi.useFakeTimers();
+    const engine = createSoundEngine();
+    engine.unlock();
+    const ctx = lastCtx();
+    await Promise.resolve();
+    engine.bed("sea", 0.5);
+    const spy = vi.spyOn(engine, "bed");
+    engine.music(1);
+    engine.music(0.3);
+    engine.music(0);
+    expect(spy).not.toHaveBeenCalled();
+    expect(ctx.created).toBeGreaterThan(0);
+  });
+
+  it("stops its graph a few seconds after the level reaches 0", async () => {
+    vi.useFakeTimers();
+    const engine = createSoundEngine();
+    engine.unlock();
+    const ctx = lastCtx();
+    await Promise.resolve();
+    engine.music(0.6);
+    ctx.currentTime = 1;
+    engine.music(0);
+    ctx.currentTime = 3;
+    vi.advanceTimersByTime(100);
+    expect(engine.beatPosition()).not.toBeNull();
+    ctx.currentTime = 6;
+    vi.advanceTimersByTime(100);
+    expect(engine.beatPosition()).toBeNull();
+    // Nothing more is scheduled once stopped.
+    const after = ctx.created;
+    ctx.currentTime = 9;
+    vi.advanceTimersByTime(1000);
+    expect(ctx.created).toBe(after);
+  });
+
+  it("is off while sound is disabled", async () => {
+    vi.useFakeTimers();
+    const engine = createSoundEngine();
+    engine.unlock();
+    const ctx = lastCtx();
+    await Promise.resolve();
+    engine.setEnabled(false);
+    const before = ctx.created;
+    engine.music(1);
+    expect(ctx.created).toBe(before);
+    expect(engine.beatPosition()).toBeNull();
+  });
+});

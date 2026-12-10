@@ -3,12 +3,12 @@ import { hash2 } from "./kit";
 import type { SceneId } from "./loaders";
 
 // Little ASCII creatures that drift out of each scene into the page around
-// it: birds over the crow's sky, fireflies off the pond, embers off the fire.
+// it: ripples off the currents, fireflies off the pond, embers off the fire.
 // Pure CSS (transform/opacity keyframes), so they cost nothing per frame in JS.
 const SPRITES: Record<SceneId, readonly string[]> = {
   lighthouse: ["~", "-~-", "°", ".:", "~~"],
   aurora: ["*", "·", "+", "'", "*"],
-  crow: ["\\v/", "^v^", "v", "~v~", "\\/"],
+  currents: ["~", "o", "~~", "·", "-~-"],
   rain: ["/", "'", ",", "|", "/"],
   reef: ["><>", "o", "°", "<><", "O"],
   campfire: ["*", "+", "'", ".", "*"],

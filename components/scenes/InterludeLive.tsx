@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { AsciiCanvas } from "@/components/ascii/AsciiCanvas";
-import { loadSound, whenSoundLoaded } from "@/lib/sound/lazy";
+import { loadSound, loadedSound, whenSoundLoaded } from "@/lib/sound/lazy";
+import { scrollMusicLevel } from "@/lib/sound/scroll-level";
 import { SCENE_CLIENT, type SceneId } from "./loaders";
 import { CELL_PX, INTERLUDE, MIN_COLS } from "./stage";
 import { defaultParams, type SceneDef } from "./types";
@@ -61,14 +62,57 @@ export default function InterludeLive({
     return () => observer.disconnect();
   }, []);
 
+  // Music follows the band's scroll position, not intersection steps: loud
+  // only while the band is near the viewport's centre, exactly 0 elsewhere.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !def || client.bed !== "music") return;
+    let level = 0;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const rect = el.getBoundingClientRect();
+      level = scrollMusicLevel(rect.top, rect.height, window.innerHeight);
+      loadedSound()?.music(level);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    measure();
+    // The engine may load later (first gesture): apply the last level then.
+    const cancel = whenSoundLoaded((sound) => sound.music(level));
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+      cancel();
+      loadedSound()?.music(0);
+    };
+  }, [def, client]);
+
+  // The scene's beat follows the music's audio clock when it plays.
+  useEffect(() => {
+    const clock = def?.clock;
+    if (!clock) return;
+    const cancel = whenSoundLoaded((sound) => {
+      clock.beat = () => sound.beatPosition();
+    });
+    return () => {
+      cancel();
+      clock.beat = null;
+    };
+  }, [def]);
+
   // Ambient bed follows how much of the band is on screen.
   useEffect(() => {
     const el = ref.current;
-    if (!el || !def) return;
+    const bed = client.bed;
+    if (!el || !def || bed === "music") return;
     // The engine may load later (first gesture): apply the last level then.
     let level = 0;
-    const apply = () =>
-      whenSoundLoaded((sound) => sound.bed(client.bed, level));
+    const apply = () => whenSoundLoaded((sound) => sound.bed(bed, level));
     const observer = new IntersectionObserver(
       ([entry]) => {
         level = entry?.intersectionRatio ?? 0;
@@ -82,7 +126,7 @@ export default function InterludeLive({
       observer.disconnect();
       cancel();
       level = 0;
-      whenSoundLoaded((sound) => sound.bed(client.bed, 0))();
+      whenSoundLoaded((sound) => sound.bed(bed, 0))();
     };
   }, [def, client]);
 

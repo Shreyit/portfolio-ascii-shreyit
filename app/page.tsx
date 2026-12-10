@@ -82,7 +82,7 @@ export default function Home() {
 
       <MapSection />
 
-      <SceneInterlude id="crow" />
+      <SceneInterlude id="currents" />
 
       <SqlSection data={terminalData} />
 
