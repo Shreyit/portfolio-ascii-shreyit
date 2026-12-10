@@ -67,7 +67,7 @@ describe("MotionProvider", () => {
     window.matchMedia = originalMatchMedia;
   });
 
-  it("creates Lenis and drives it from gsap.ticker (no-preference)", async () => {
+  it("creates Lenis after idle and drives it from gsap.ticker (no-preference)", async () => {
     mockMatchMedia(false);
     const { unmount } = render(
       <MotionProvider>
@@ -75,8 +75,11 @@ describe("MotionProvider", () => {
       </MotionProvider>,
     );
 
+    // Lenis and GSAP load after `load`, when the browser is idle.
     await act(async () => {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await vi.waitFor(() => expect(lenisInstances).toHaveLength(1), {
+        timeout: 3000,
+      });
     });
 
     expect(lenisInstances).toHaveLength(1);

@@ -55,3 +55,6 @@ next-env.d.ts
 
 # scratch research (reference repos, notes)
 /.research/
+
+# agent worktrees
+/.claude/worktrees/

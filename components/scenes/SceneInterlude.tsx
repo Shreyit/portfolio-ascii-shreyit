@@ -3,6 +3,7 @@ import { AsciiGrid } from "@/components/ascii/engine/grid";
 import type { SceneId } from "./loaders";
 import { INTERLUDE, sceneById } from "./registry";
 import { InterludeStage } from "./InterludeStage";
+import { Ornaments } from "./Ornaments";
 import { defaultParams } from "./types";
 
 /**
@@ -39,6 +40,7 @@ export function SceneInterlude({ id }: { id: SceneId }) {
           </pre>
         </figure>
       </InterludeStage>
+      <Ornaments id={id} seed={id.length * 7919 + id.charCodeAt(0)} />
       <div className="interlude-meta">
         <span className="interlude-title">~/scenes/{def.id}</span>
         <span className="interlude-hint">{def.hint}</span>
