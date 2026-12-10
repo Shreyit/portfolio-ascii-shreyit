@@ -1,7 +1,7 @@
 import type { Tone } from "@/components/LabPanel";
 import aurora from "./aurora";
 import campfire from "./campfire";
-import crow from "./crow";
+import currents from "./currents";
 import lighthouse from "./lighthouse";
 import pond from "./pond";
 import rain from "./rain";
@@ -18,7 +18,7 @@ export interface SceneEntry {
 export const SCENES: readonly SceneEntry[] = [
   { def: campfire, tone: "coral" },
   { def: lighthouse, tone: "violet" },
-  { def: crow, tone: "amber" },
+  { def: currents, tone: "violet" },
   { def: pond, tone: "teal" },
   { def: rain, tone: "rose" },
   { def: aurora, tone: "lime" },

@@ -10,6 +10,11 @@ export interface SceneParam {
   value: number;
 }
 
+/** A beat source the client can plug in; see SceneDef.clock. */
+export interface BeatClock {
+  beat: (() => number | null) | null;
+}
+
 /** Live parameter values, keyed by SceneParam.key; mutated by the sliders. */
 export type SceneParams = Record<string, number>;
 
@@ -36,6 +41,12 @@ export interface SceneDef {
   frame?: "crt";
   /** Target frame rate; most scenes run at 30. */
   fps?: number;
+  /**
+   * Optional external beat clock. The client points `beat` at the sound
+   * engine's music clock (beats, or null when the music is not playing) so
+   * the scene can lock to what is heard; staticFrame never reads it.
+   */
+  clock?: BeatClock;
   /** `params` is live: read it every frame, never copy values at create. */
   create(params: SceneParams): AsciiScene;
 }

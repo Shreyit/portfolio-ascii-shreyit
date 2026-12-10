@@ -1,3 +1,20 @@
+import {
+  BPM,
+  LOOP_STEPS,
+  arpAt,
+  bassAt,
+  bassLength,
+  beatAt,
+  chordAt,
+  clapAt,
+  hatAt,
+  hz,
+  kickAt,
+  stepSeconds,
+  stepTime,
+  stepsToSchedule,
+} from "./groove";
+
 export type Bed =
   "fire" | "sea" | "wind" | "rain" | "water" | "underwater" | "snow";
 export type Sfx =
@@ -14,7 +31,8 @@ export type Sfx =
   | "shutter"
   | "riffle"
   | "deal"
-  | "flip";
+  | "flip"
+  | "pulse";
 
 export interface SfxOptions {
   /** Stereo position, -1 (left) .. 1 (right). */
@@ -32,6 +50,14 @@ export interface SoundEngine {
   unlock(): void;
   bed(kind: Bed, level: number): void;
   sfx(kind: Sfx, opts?: SfxOptions): void;
+  /**
+   * The currents groove at `level` 0..1. Separate from the beds: callers keep
+   * it at exactly 0 away from its interlude, and it stops after a few
+   * seconds there.
+   */
+  music(level: number): void;
+  /** Beats since the groove's first downbeat by the audio clock, or null. */
+  beatPosition(): number | null;
 }
 
 type Noise = "white" | "pink" | "brown";
@@ -41,6 +67,28 @@ interface Emitter {
   rate: number;
   next: number;
   fire: (t: number) => void;
+}
+
+/** The groove's long-lived graph; notes are short-lived nodes fed into it. */
+interface Music {
+  out: GainNode;
+  drums: GainNode;
+  /** Ducked on every kick so the pad and bass breathe with it. */
+  duck: GainNode;
+  bassOsc: OscillatorNode;
+  subOsc: OscillatorNode;
+  bassFilter: BiquadFilterNode;
+  bassAmp: GainNode;
+  padOscs: OscillatorNode[];
+  arpOsc: OscillatorNode;
+  arpAmp: GainNode;
+  nodes: AudioNode[];
+  sources: AudioScheduledSourceNode[];
+  /** Context time of step 0. */
+  start: number;
+  next: number;
+  target: number;
+  idleSince: number | null;
 }
 
 interface Voice {
@@ -81,6 +129,7 @@ const SFX_TAIL_S: Record<Sfx, number> = {
   riffle: 1.1,
   deal: 0.25,
   flip: 0.35,
+  pulse: 1.4,
 };
 /** setTargetAtTime reaches ~95% after three time constants: a ~0.8 s fade. */
 const FADE_TAU = 0.8 / 3;
@@ -93,6 +142,14 @@ const NOISE_S = 3;
 const SEAM_S = 0.05;
 /** Exponential ramps cannot reach zero. */
 const SILENT = 0.0001;
+/** Groove output at level 1. */
+const MUSIC_GAIN = 0.62;
+/** ~0.15 s to settle on a new scroll level. */
+const MUSIC_TAU = 0.15 / 3;
+/** Seconds at level 0 before the groove's graph is torn down. */
+const MUSIC_IDLE_S = 4;
+const MUSIC_TICK_MS = 25;
+const MUSIC_LOOKAHEAD_S = 0.12;
 const CHIME_HZ = [1046.5, 1174.66, 1318.51, 1567.98, 1760];
 
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
@@ -176,6 +233,9 @@ class WebSoundEngine implements SoundEngine {
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private suspendTimer: ReturnType<typeof setTimeout> | null = null;
+  private groove: Music | null = null;
+  private musicTarget = 0;
+  private musicTimer: ReturnType<typeof setInterval> | null = null;
 
   get enabled(): boolean {
     return this.on;
@@ -204,6 +264,7 @@ class WebSoundEngine implements SoundEngine {
     const ctx = this.ctx;
     if (!on) {
       this.stopTimer();
+      this.stopMusicTimer();
       if (ctx && this.master) {
         this.master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
         // Suspend after the fade so muting never clicks.
@@ -302,6 +363,262 @@ class WebSoundEngine implements SoundEngine {
     this.play(kind, bus, ctx.currentTime + 0.005, intensity);
   }
 
+  music(level: number): void {
+    const target = clamp(Number.isFinite(level) ? level : 0, 0, 1);
+    this.musicTarget = target;
+    if (this.on && this.ctx) this.applyMusic(target);
+  }
+
+  beatPosition(): number | null {
+    const ctx = this.ctx;
+    const g = this.groove;
+    if (!this.on || !ctx || !g || ctx.state !== "running") return null;
+    // What is heard now left the graph this long ago.
+    const latency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
+    return Math.max(0, beatAt(g.start, ctx.currentTime - latency, BPM));
+  }
+
+  private applyMusic(target: number): void {
+    const ctx = this.ctx!;
+    let g = this.groove;
+    if (!g) {
+      if (target <= 0) return;
+      g = this.buildMusic();
+      this.groove = g;
+    } else if (
+      target === g.target ||
+      (target > 0 && Math.abs(g.target - target) < 0.005)
+    ) {
+      // Scroll reports often; only real changes schedule automation, but an
+      // exact 0 always lands.
+      if (this.musicTimer === null) this.startMusicTimer();
+      return;
+    }
+    g.target = target;
+    g.idleSince = target > 0 ? null : ctx.currentTime;
+    g.out.gain.setTargetAtTime(target * MUSIC_GAIN, ctx.currentTime, MUSIC_TAU);
+    if (this.musicTimer === null) this.startMusicTimer();
+  }
+
+  private startMusicTimer(): void {
+    this.musicTimer = setInterval(() => this.musicTick(), MUSIC_TICK_MS);
+    this.musicTick();
+  }
+
+  private stopMusicTimer(): void {
+    if (this.musicTimer !== null) clearInterval(this.musicTimer);
+    this.musicTimer = null;
+  }
+
+  private musicTick(): void {
+    const ctx = this.ctx;
+    const g = this.groove;
+    if (!ctx || !g) return this.stopMusicTimer();
+    const now = ctx.currentTime;
+    if (
+      g.target <= 0 &&
+      g.idleSince !== null &&
+      now - g.idleSince > MUSIC_IDLE_S
+    ) {
+      for (const s of g.sources) s.stop();
+      for (const n of g.nodes) n.disconnect();
+      this.groove = null;
+      this.stopMusicTimer();
+      return;
+    }
+    const { first, end } = stepsToSchedule(
+      g.start,
+      g.next,
+      now,
+      now + MUSIC_LOOKAHEAD_S,
+    );
+    for (let step = first; step < end; step++) {
+      this.playStep(g, step, Math.max(now, stepTime(g.start, step)));
+    }
+    g.next = end;
+  }
+
+  /** Persistent oscillators for pad, bass and arp; drums are one-shots. */
+  private buildMusic(): Music {
+    const ctx = this.ctx!;
+    const t0 = ctx.currentTime;
+    const nodes: AudioNode[] = [];
+    const sources: AudioScheduledSourceNode[] = [];
+    const keep = <T extends AudioNode>(n: T): T => {
+      nodes.push(n);
+      return n;
+    };
+    const osc = (type: OscillatorType, freq: number) => {
+      const o = keep(ctx.createOscillator());
+      o.type = type;
+      o.frequency.value = freq;
+      o.start(t0);
+      sources.push(o);
+      return o;
+    };
+    const chain = (...list: AudioNode[]) => {
+      for (let i = 0; i < list.length - 1; i++) list[i]!.connect(list[i + 1]!);
+    };
+    const lfo = (freq: number, depth: number, param: AudioParam) => {
+      const d = keep(this.gain(depth));
+      osc("sine", freq).connect(d);
+      d.connect(param);
+    };
+
+    const out = keep(this.gain(0));
+    out.connect(this.master!);
+    const drums = keep(this.gain(0.9));
+    drums.connect(out);
+    const duck = keep(this.gain(1));
+    duck.connect(out);
+
+    // Pad: four voices of two detuned saws through a slow resonant lowpass
+    // sweep, then a four-stage phaser (swept allpasses mixed with the dry).
+    const chord = chordAt(0);
+    const padFilter = keep(this.filter("lowpass", 1100, 3.5));
+    const padOscs: OscillatorNode[] = [];
+    chord.pad.forEach((note) => {
+      for (const detune of [0.996, 1.004]) {
+        const o = osc("sawtooth", hz(note) * detune);
+        o.connect(padFilter);
+        padOscs.push(o);
+      }
+    });
+    lfo(1 / 19, 750, padFilter.frequency);
+    const sweep = keep(this.gain(650));
+    osc("sine", 0.17).connect(sweep);
+    let stage: AudioNode = padFilter;
+    for (let k = 0; k < 4; k++) {
+      const ap = keep(this.filter("allpass", 900, 0.8));
+      sweep.connect(ap.frequency);
+      stage.connect(ap);
+      stage = ap;
+    }
+    const padAmp = keep(this.gain(0.05));
+    const dry = keep(this.gain(0.5));
+    const wet = keep(this.gain(0.5));
+    chain(padFilter, dry, padAmp);
+    chain(stage, wet, padAmp);
+    padAmp.connect(duck);
+
+    // Bass: a saw over a sine sub, through a plucked lowpass.
+    const bassFilter = keep(this.filter("lowpass", 300, 4));
+    const bassAmp = keep(this.gain(0));
+    const bassOsc = osc("sawtooth", hz(chord.root));
+    const subOsc = osc("sine", hz(chord.root));
+    const subLevel = keep(this.gain(0.9));
+    bassOsc.connect(bassFilter);
+    chain(subOsc, subLevel, bassFilter, bassAmp, duck);
+
+    // Arpeggio: a soft square into a dotted-eighth echo.
+    const arpOsc = osc("square", 440);
+    const arpTone = keep(this.filter("lowpass", 2200, 1));
+    const arpAmp = keep(this.gain(0));
+    const echo = keep(ctx.createDelay(1));
+    echo.delayTime.value = stepSeconds() * 3;
+    const fb = keep(this.gain(0.38));
+    const echoTone = keep(this.filter("lowpass", 1800));
+    chain(arpOsc, arpTone, arpAmp, out);
+    chain(arpAmp, echo, echoTone, fb, echo);
+    echoTone.connect(out);
+
+    return {
+      out,
+      drums,
+      duck,
+      bassOsc,
+      subOsc,
+      bassFilter,
+      bassAmp,
+      padOscs,
+      arpOsc,
+      arpAmp,
+      nodes,
+      sources,
+      start: t0 + 0.06,
+      next: 0,
+      target: 0,
+      idleSince: null,
+    };
+  }
+
+  /** Places one sixteenth of the groove at context time `t`. */
+  private playStep(g: Music, step: number, t: number): void {
+    const s = step % LOOP_STEPS;
+    if (s % 16 === 0) {
+      // New bar: the pad voices glide to its chord.
+      const pad = chordAt(s).pad;
+      for (let k = 0; k < g.padOscs.length; k++)
+        g.padOscs[k]!.frequency.setTargetAtTime(
+          hz(pad[k >> 1]!) * (k & 1 ? 1.004 : 0.996),
+          t,
+          0.03,
+        );
+    }
+    if (kickAt(s)) {
+      this.tone(g.drums, t, {
+        freq: 150,
+        to: 46,
+        glide: 0.11,
+        dur: 0.32,
+        peak: 0.95,
+        attack: 0.002,
+      });
+      this.burst(g.drums, t, {
+        dur: 0.006,
+        type: "highpass",
+        freq: 3000,
+        peak: 0.12,
+        attack: 0.0005,
+      });
+      g.duck.gain.setValueAtTime(0.4, t);
+      g.duck.gain.setTargetAtTime(1, t + 0.02, 0.1);
+    }
+    const hat = hatAt(s);
+    if (hat)
+      this.burst(g.drums, t, {
+        dur: hat.open ? 0.22 : 0.035,
+        type: "highpass",
+        freq: 7800,
+        q: 0.7,
+        peak: hat.level * 0.32,
+        attack: 0.001,
+        pan: s % 2 ? 0.25 : -0.15,
+      });
+    if (clapAt(s)) {
+      for (const d of [0, 0.011, 0.023])
+        this.burst(g.drums, t + d, {
+          color: "pink",
+          dur: d > 0.02 ? 0.13 : 0.012,
+          type: "bandpass",
+          freq: 1500,
+          q: 1.4,
+          peak: 0.32,
+          attack: 0.001,
+        });
+    }
+    const bass = bassAt(s);
+    if (bass >= 0) {
+      const end = t + bassLength(s) * stepSeconds() * 0.88;
+      const f = hz(bass);
+      g.bassOsc.frequency.setValueAtTime(f, t);
+      g.subOsc.frequency.setValueAtTime(f, t);
+      g.bassAmp.gain.setValueAtTime(0, t);
+      g.bassAmp.gain.linearRampToValueAtTime(0.42, t + 0.008);
+      g.bassAmp.gain.setTargetAtTime(0.3, t + 0.01, 0.08);
+      g.bassAmp.gain.setTargetAtTime(0, end, 0.02);
+      g.bassFilter.frequency.setValueAtTime(950, t);
+      g.bassFilter.frequency.setTargetAtTime(260, t, 0.07);
+    }
+    const arp = arpAt(s);
+    if (arp >= 0) {
+      g.arpOsc.frequency.setValueAtTime(hz(arp), t);
+      g.arpAmp.gain.setValueAtTime(0, t);
+      g.arpAmp.gain.linearRampToValueAtTime(0.05, t + 0.004);
+      g.arpAmp.gain.setTargetAtTime(0, t + 0.02, 0.035);
+    }
+  }
+
   private emit(): void {
     for (const cb of this.listeners) cb();
   }
@@ -313,6 +630,7 @@ class WebSoundEngine implements SoundEngine {
 
   private applyTargets(): void {
     for (const [kind, level] of this.targets) this.applyBed(kind, level);
+    this.applyMusic(this.musicTarget);
   }
 
   private applyBed(kind: Bed, target: number): void {
@@ -992,6 +1310,27 @@ class WebSoundEngine implements SoundEngine {
           q: 2,
           peak: 0.22,
           attack: 0.0006,
+        });
+        break;
+      case "pulse":
+        // A deep thump under a falling filtered sweep.
+        this.tone(bus, t, {
+          freq: 120,
+          to: 38,
+          glide: 0.25,
+          dur: 0.5,
+          peak: 0.7,
+          attack: 0.003,
+        });
+        this.burst(bus, t, {
+          color: "pink",
+          dur: 0.9,
+          type: "bandpass",
+          freq: 2400,
+          to: 180,
+          q: 3,
+          peak: 0.18,
+          attack: 0.01,
         });
         break;
     }
