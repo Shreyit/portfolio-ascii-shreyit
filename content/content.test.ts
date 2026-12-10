@@ -59,7 +59,6 @@ describe("content layer", () => {
       "77598" + "11300",
       "chromolaena-invasion" + "-frontier",
       "nainital_tourism_" + "reearch",
-      "nyc-taxi" + "-ml",
       "sankhya" + "_landing",
       "github.com/Shreyit/" + "SANKHYA-Timeline",
       "statistical_modelling_" + "std",

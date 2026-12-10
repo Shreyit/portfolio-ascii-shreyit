@@ -89,8 +89,24 @@ export const extracurricularSchema = z.object({
       live: httpsUrl.optional(),
     })
     .optional(),
+  image: z
+    .object({ src: z.string().startsWith("/"), alt: z.string().min(1) })
+    .optional(),
 });
 export type Extracurricular = z.infer<typeof extracurricularSchema>;
+
+export const achievementSchema = z.object({
+  slug: z.string().min(1),
+  // e.g. "Runner-up"
+  result: z.string().min(1),
+  event: z.string().min(1),
+  organiser: z.string().min(1),
+  period: periodSchema,
+  // The project the achievement was earned with, by slug.
+  projectSlug: z.string().nullable(),
+  details: z.array(z.string()),
+});
+export type Achievement = z.infer<typeof achievementSchema>;
 
 export const projectSchema = z.object({
   slug: z.string().min(1),
@@ -107,6 +123,23 @@ export const projectSchema = z.object({
   github: z.string().nullable(),
   featured: z.boolean(),
   domain: z.string().nullable().default(null),
+  // Name on the showcase index card when the full title is long.
+  shortTitle: z.string().nullable().default(null),
+  // Short line under the title in the showcase (≤ 8 words).
+  tagline: z.string().nullable().default(null),
+  // Preview shown beside the write-up: a landing-page screenshot or a
+  // figure from the work, served from /public.
+  image: z
+    .object({ src: z.string().startsWith("/"), alt: z.string().min(1) })
+    .nullable()
+    .default(null),
+  // Position in "Selected projects" (1 = first); null = not showcased.
+  showcase: z.number().int().positive().nullable().default(null),
+  // A non-repo call to action, e.g. a report, when there is no repo link.
+  cta: z
+    .object({ label: z.string().min(1), href: httpsUrl })
+    .nullable()
+    .default(null),
   experience: ExperienceKey.optional(),
   needsReview: z.boolean(),
   source: z.enum(["resume", "github", "resume+github"]),

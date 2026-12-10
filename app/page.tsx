@@ -1,6 +1,9 @@
 import { ActivityList } from "@/components/ActivityList";
 import { HeroHeading } from "@/components/HeroHeading";
-import { ProjectGrid } from "@/components/ProjectGrid";
+import { ProjectShowcase } from "@/components/projects/ProjectShowcase";
+import { AchievementList } from "@/components/achievements/AchievementList";
+import { ReceiptSection } from "@/components/receipt/ReceiptSection";
+import { PressSection } from "@/components/press/PressSection";
 import { HeroArt } from "@/components/hero/HeroArt";
 import { PortraitArt } from "@/components/hero/PortraitArt";
 import { InfraSection } from "@/components/infra/InfraSection";
@@ -8,7 +11,7 @@ import { MapSection } from "@/components/map/MapSection";
 import { MlSection } from "@/components/ml/MlSection";
 import { SkillsSection } from "@/components/console/SkillsSection";
 import { ResearchSection } from "@/components/research/ResearchSection";
-import { ScenesSection } from "@/components/scenes/ScenesSection";
+import { SceneInterlude } from "@/components/scenes/SceneInterlude";
 import { SqlSection } from "@/components/sql/SqlSection";
 import { Terminal } from "@/components/terminal/Terminal";
 import { runCommand } from "@/components/terminal/commands";
@@ -17,10 +20,12 @@ import {
   certifications,
   education,
   experience,
+  achievements,
   extracurriculars,
   profile,
   projects,
   research,
+  showcaseProjects,
   skills,
 } from "@/content";
 
@@ -64,29 +69,53 @@ export default function Home() {
 
       <Terminal data={terminalData} intro={intro} />
 
-      <ScenesSection />
+      <SceneInterlude id="lighthouse" />
 
       <ResearchSection />
 
+      <SceneInterlude id="aurora" />
+
       <MapSection />
+
+      <SceneInterlude id="crow" />
 
       <SqlSection data={terminalData} />
 
+      <SceneInterlude id="rain" />
+
       <MlSection />
 
+      <SceneInterlude id="reef" />
+
       <InfraSection />
+
+      <SceneInterlude id="campfire" />
 
       <SkillsSection />
 
       <section className="content-section" aria-labelledby="projects-heading">
-        <h2 id="projects-heading">Projects</h2>
-        <ProjectGrid projects={projects} />
+        <h2 id="projects-heading">Selected projects</h2>
+        <ProjectShowcase projects={showcaseProjects()} />
       </section>
+
+      <SceneInterlude id="pond" />
 
       <section className="content-section" aria-labelledby="activities-heading">
         <h2 id="activities-heading">Leadership &amp; activities</h2>
         <ActivityList entries={extracurriculars} />
       </section>
+
+      <section
+        className="content-section"
+        aria-labelledby="achievements-heading"
+      >
+        <h2 id="achievements-heading">Achievements</h2>
+        <AchievementList entries={achievements} projects={projects} />
+      </section>
+
+      <ReceiptSection />
+
+      <PressSection />
     </>
   );
 }

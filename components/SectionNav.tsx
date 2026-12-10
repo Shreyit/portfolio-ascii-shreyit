@@ -1,7 +1,6 @@
 import styles from "./SectionNav.module.css";
 
 const SECTIONS = [
-  { id: "scenes-heading", label: "scenes" },
   { id: "research-heading", label: "research" },
   { id: "map-heading", label: "map" },
   { id: "sql-heading", label: "sql" },
@@ -9,6 +8,8 @@ const SECTIONS = [
   { id: "infra-heading", label: "infra" },
   { id: "skills-heading", label: "skills" },
   { id: "projects-heading", label: "projects" },
+  { id: "resume-heading", label: "resume" },
+  { id: "press-heading", label: "press" },
   { id: "contact", label: "contact" },
 ] as const;
 

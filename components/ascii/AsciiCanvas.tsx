@@ -38,6 +38,12 @@ interface AsciiCanvasProps {
   transparent?: boolean;
   /** Extra palette colours from index EXTRA_BASE (keep the array stable). */
   extraColors?: readonly string[];
+  /**
+   * Placeholder text shown until the canvas is ready. When given, the
+   * scene's static frame is not computed here (some scenes warm up a
+   * simulation for it, which is too slow for the main thread).
+   */
+  placeholder?: string;
 }
 
 const CELL_ASPECT = 0.6; // JetBrains Mono advance = 600/1000 em
@@ -54,14 +60,16 @@ export function AsciiCanvas({
   className,
   transparent = false,
   extraColors,
+  placeholder,
 }: AsciiCanvasProps) {
   // Static frame is computed with a plain grid — runs on the server and
   // works with no JS at all.
   const staticText = useMemo(() => {
+    if (placeholder !== undefined) return placeholder;
     const grid = new AsciiGrid(cols, rows);
     scene().staticFrame(grid);
     return grid.toPlainText();
-  }, [scene, cols, rows]);
+  }, [scene, cols, rows, placeholder]);
 
   const figureRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);

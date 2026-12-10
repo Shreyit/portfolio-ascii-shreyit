@@ -2,6 +2,7 @@
 // client components — the data layer is intended for server rendering for now.
 import "server-only";
 import {
+  achievementSchema,
   certificationSchema,
   educationSchema,
   experienceSchema,
@@ -11,6 +12,7 @@ import {
   projectSchema,
   researchEntrySchema,
   skillSchema,
+  type Achievement,
   type Certification,
   type Education,
   type Experience,
@@ -28,6 +30,7 @@ import {
   experience as experienceData,
   certifications as certificationsData,
   extracurriculars as extracurricularsData,
+  achievements as achievementsData,
 } from "./resume";
 import { projects as projectsData } from "./projects";
 import { research as researchData } from "./research";
@@ -63,6 +66,9 @@ export const certifications: Certification[] = deepFreeze(
 );
 export const extracurriculars: Extracurricular[] = deepFreeze(
   extracurricularsData.map((entry) => extracurricularSchema.parse(entry)),
+);
+export const achievements: Achievement[] = deepFreeze(
+  achievementsData.map((entry) => achievementSchema.parse(entry)),
 );
 export const allResearch: ResearchEntry[] = deepFreeze(
   researchData.map((entry) => researchEntrySchema.parse(entry)),
@@ -138,6 +144,13 @@ export const allProjects: Project[] = deepFreeze(
     };
   }),
 );
+
+/** "Selected projects", in showcase order. */
+export function showcaseProjects(): Project[] {
+  return projects
+    .filter((p) => p.showcase !== null)
+    .sort((a, b) => a.showcase! - b.showcase!);
+}
 
 // Public surface: anything still flagged needsReview is hidden from pages.
 // Full arrays stay exported (allProjects / allResearch / allExperience) for tests and tooling.

@@ -1,0 +1,278 @@
+.showcase {
+  display: grid;
+  gap: var(--space-12);
+}
+
+/* Index strip ------------------------------------------------------------ */
+
+.index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.indexCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "badge title"
+    "tagline tagline"
+    "more more";
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  height: 100%;
+  padding: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--tone) 6%, var(--surface));
+  color: var(--fg);
+  text-decoration: none;
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+/* A short tone stripe on the top edge, like a tab marker. */
+.indexCard::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: var(--space-6);
+  width: 4.5rem;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: var(--tone);
+}
+
+.indexCard:hover,
+.indexCard:focus-visible {
+  border-color: var(--tone);
+  transform: translateY(-2px);
+}
+
+.badge {
+  grid-area: badge;
+  padding: var(--space-2) var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border));
+  border-radius: var(--radius-md);
+  color: var(--tone);
+  font-size: var(--text-sm);
+  white-space: pre;
+}
+
+.indexTitle {
+  grid-area: title;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.indexTagline {
+  grid-area: tagline;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.indexMore {
+  grid-area: more;
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--space-3);
+  border-top: 1px solid color-mix(in srgb, var(--tone) 22%, var(--border));
+  color: var(--tone);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* Rows ------------------------------------------------------------------- */
+
+.rows {
+  display: grid;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: var(--space-8);
+  padding-block: var(--space-12);
+  border-bottom: 1px solid var(--border);
+  scroll-margin-top: 6rem;
+}
+
+@media (max-width: 56rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-block: var(--space-8);
+  }
+}
+
+.number {
+  color: var(--tone-coral);
+  font-size: var(--text-lg);
+}
+
+.lead {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  color: var(--tone);
+  font-family: var(--font-sans);
+  font-size: clamp(var(--text-2xl), 4.5vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.summary {
+  color: color-mix(in srgb, var(--fg) 82%, var(--muted));
+  font-family: var(--font-sans);
+  font-size: var(--text-lg);
+  line-height: 1.55;
+}
+
+/* Preview: the landing page in a little terminal-browser frame. */
+.preview {
+  margin: var(--space-3) 0 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.row:hover .preview {
+  border-color: var(--tone);
+  transform: translateY(-3px) rotate(-0.4deg);
+}
+
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-xs);
+}
+
+.chrome span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 50%, var(--border));
+}
+
+.chrome code {
+  margin-left: var(--space-2);
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shot {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: var(--bg);
+}
+
+.shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.detail {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+}
+
+.bullets {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding-left: 1.1rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
+.bullets li::marker {
+  color: var(--tone);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--border));
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--fg) 85%, var(--tone));
+  font-size: var(--text-sm);
+}
+
+.chips li::before {
+  content: "› ";
+  color: var(--tone);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.links a {
+  color: var(--tone);
+  text-decoration: none;
+}
+
+.links a:hover,
+.links a:focus-visible {
+  text-decoration: underline;
+}
+
+.private {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indexCard,
+  .preview {
+    transition: none;
+  }
+
+  .indexCard:hover,
+  .row:hover .preview {
+    transform: none;
+  }
+}

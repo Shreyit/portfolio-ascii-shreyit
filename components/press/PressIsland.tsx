@@ -9,17 +9,17 @@ import {
 } from "react";
 import { useLoadWhenVisible } from "@/lib/use-load-when-visible";
 
-/** Loads the scenes gallery (and every scene's code) once it is on screen. */
-export function ScenesIsland({ children }: { children: ReactNode }) {
+/** Swaps the server-rendered resting stage for the live one once on screen. */
+export function PressIsland({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useLoadWhenVisible(ref, 0.05);
-  const [Lab, setLab] = useState<ComponentType | null>(null);
+  const [Stage, setStage] = useState<ComponentType | null>(null);
 
   useEffect(() => {
     if (!visible) return;
     let cancelled = false;
-    void import("./ScenesLab").then((mod) => {
-      if (!cancelled) setLab(() => mod.default);
+    void import("./PressStage").then((mod) => {
+      if (!cancelled) setStage(() => mod.default);
     });
     return () => {
       cancelled = true;
@@ -27,8 +27,8 @@ export function ScenesIsland({ children }: { children: ReactNode }) {
   }, [visible]);
 
   return (
-    <div ref={ref} data-scenes-ready={Lab ? "true" : "false"}>
-      {Lab ? <Lab /> : children}
+    <div ref={ref} data-press-ready={Stage ? "true" : "false"}>
+      {Stage ? <Stage /> : children}
     </div>
   );
 }

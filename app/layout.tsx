@@ -6,6 +6,8 @@ import { EffectsIsland } from "@/lib/motion/EffectsIsland";
 import { ContactLinks } from "@/components/ContactLinks";
 import { BOOT_INIT_SCRIPT, BootScreen } from "@/components/boot/BootScreen";
 import { AmbientIsland } from "@/components/ambient/AmbientIsland";
+import { SoundToggle } from "@/lib/sound/SoundToggle";
+import { SoundUnlock } from "@/lib/sound/SoundUnlock";
 import styles from "@/components/SectionNav.module.css";
 import "lenis/dist/lenis.css";
 import "./globals.css";
@@ -73,7 +75,9 @@ export default function RootLayout({
               ~/shreyit
             </a>
             <SectionNav />
+            <SoundToggle />
           </header>
+          <SoundUnlock />
           <EffectsIsland />
           <main id="main" className="site-main">
             {children}

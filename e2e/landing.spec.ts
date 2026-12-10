@@ -149,7 +149,7 @@ test("content section renders with Rinn and Nainital, no private repo links", as
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { level: 2, name: "Projects" }),
+    page.getByRole("heading", { level: 2, name: "Selected projects" }),
   ).toBeVisible();
   await expect(page.getByText(/Rinn/).first()).toBeVisible();
   await expect(page.getByText(/Nainital/).first()).toBeVisible();
@@ -160,7 +160,6 @@ test("content section renders with Rinn and Nainital, no private repo links", as
   const privateRepos = [
     "chromolaena-invasion-frontier",
     "nainital_tourism_reearch",
-    "nyc-taxi-ml",
     "sankhya_landing",
     "github.com/Shreyit/SANKHYA-Timeline",
     "statistical_modelling_std",

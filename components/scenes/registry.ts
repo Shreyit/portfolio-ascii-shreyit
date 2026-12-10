@@ -25,6 +25,10 @@ export const SCENES: readonly SceneEntry[] = [
   { def: reef, tone: "sky" },
 ];
 
-/** Stage size in cells on wide screens, and on phones. */
-export const STAGE = { cols: 132, rows: 40 } as const;
-export const STAGE_SMALL = { cols: 84, rows: 38 } as const;
+export { INTERLUDE } from "./stage";
+
+export function sceneById(id: string): SceneEntry {
+  const entry = SCENES.find((s) => s.def.id === id);
+  if (!entry) throw new Error(`unknown scene: ${id}`);
+  return entry;
+}

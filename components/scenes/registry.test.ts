@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AsciiGrid } from "@/components/ascii/engine/grid";
 import { EXTRA_BASE } from "@/components/ascii/engine/palette";
-import { SCENES, STAGE, STAGE_SMALL } from "./registry";
+import { INTERLUDE, SCENES } from "./registry";
 import { defaultParams } from "./types";
 
 describe("scenes registry", () => {
@@ -19,7 +19,7 @@ describe("scenes registry", () => {
   });
 
   for (const { def } of SCENES) {
-    for (const size of [STAGE, STAGE_SMALL]) {
+    for (const size of [INTERLUDE, { cols: 64, rows: INTERLUDE.rows }]) {
       it(`${def.id} renders a stable static frame at ${size.cols}×${size.rows}`, () => {
         const a = new AsciiGrid(size.cols, size.rows);
         const b = new AsciiGrid(size.cols, size.rows);

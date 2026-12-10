@@ -1,4 +1,5 @@
 import type {
+  Achievement,
   Profile,
   Education,
   Experience,
@@ -88,8 +89,14 @@ export const extracurriculars: Extracurricular[] = [
     organisation: "Bachelor’s BLITZ 4.0 – Sports Fest",
     period: { start: "2026-10", end: "2026-10" },
     projectSlug: "blitz-4-0",
-    details: [],
+    details: [
+      "Ran digital media and marketing for the fest, and built its platform: registrations, team rosters and a live player auction.",
+    ],
     links: { live: "https://blitz-landing-theta.vercel.app/" },
+    image: {
+      src: "/projects/blitz-4-0.webp",
+      alt: "Landing page of the Bachelor’s BLITZ 4.0 sports fest site",
+    },
   },
   {
     slug: "sankhya-sustainable-cultural-fest",
@@ -101,6 +108,10 @@ export const extracurriculars: Extracurricular[] = [
       "Tracked carbon credits, led digital marketing and design, and built the official landing portal driving a 34% increase in student footfall vs. the prior year.",
     ],
     links: { live: "https://sankhya-timeline.vercel.app" },
+    image: {
+      src: "/projects/sankhya.webp",
+      alt: "Landing page of the Sankhya sustainable cultural fest site",
+    },
   },
   {
     slug: "acumen-business-consulting-club",
@@ -109,5 +120,21 @@ export const extracurriculars: Extracurricular[] = [
     period: { start: "2024-12", end: null },
     projectSlug: null,
     details: [],
+  },
+];
+
+export const achievements: Achievement[] = [
+  {
+    slug: "safewater-lines-hr-analytics",
+    result: "Runner-up",
+    event: "HR Analytics Case Competition",
+    organiser: "Great Place to Work",
+    period: { start: "2026-10", end: "2026-10" },
+    projectSlug: "peoples_analytics_safewaterlines",
+    details: [
+      "Analysed Safewater Lines’ “Your Voice” survey: 327 employee records, 30 rated items and 1,892 comments.",
+      "Ranked two evidence-backed priorities and a targeted cross-team fix, with a 0–90 day roadmap and KPI gates.",
+      "Shipped an executive deck, a 38-page report and a live dashboard with a Gemini survey assistant on Cloud Run.",
+    ],
   },
 ];

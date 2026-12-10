@@ -1,0 +1,497 @@
+/* Press conference: a full-bleed ASCII stage with HTML overlays. Character
+   cells are 1ch wide and var(--lh) tall, so overlays are placed in cells. */
+
+.section {
+  --accent: var(--tone-coral);
+  --lh: 1.2;
+  position: relative;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  margin-block: var(--space-12) 0;
+  padding-block: var(--space-12) var(--space-8);
+  border-top: 1px solid var(--border);
+  background:
+    radial-gradient(
+      ellipse 60% 45% at 50% 30%,
+      color-mix(in srgb, var(--tone-violet) 9%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+}
+
+.inner {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.title {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Stage ------------------------------------------------------------------ */
+
+.stageWrap {
+  --cols: 112;
+  --rows: 49;
+  --visible: 112;
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+}
+
+.stage,
+.bubbles {
+  /* 0.6em is the monospace advance; fit the visible columns to the width. */
+  font-size: min(14px, calc(100cqi / (var(--visible) * 0.602)));
+}
+
+.stage {
+  position: relative;
+  width: calc(var(--cols) * 1ch);
+  margin-left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  line-height: var(--lh);
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+}
+
+.art {
+  margin: 0;
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+  color: var(--muted);
+  user-select: none;
+}
+
+.row {
+  display: block;
+  height: calc(var(--lh) * 1em);
+}
+
+@container (max-width: 640px) {
+  .stage,
+  .bubbles {
+    --visible: 72;
+  }
+  /* Small stages: the bug sits above the art instead of over the name. */
+  .bugBar {
+    position: static;
+    margin-bottom: 2px;
+  }
+  .edge {
+    display: none;
+  }
+}
+
+/* LIVE bug (HTML, so it stays visible when the stage crops) */
+.bugBar {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: clamp(10px, 1.6cqi, 12px);
+  line-height: 1.6;
+  pointer-events: none;
+}
+.bug {
+  padding: 0 0.8ch;
+  background: color-mix(in srgb, var(--tone-coral) 88%, var(--bg));
+  color: var(--bg);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dot,
+.dotOff,
+.recDot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  vertical-align: 0.05em;
+}
+.dot {
+  background: #fff;
+}
+.dotOff {
+  background: transparent;
+}
+.recDot {
+  background: var(--tone-coral);
+}
+.rec {
+  color: var(--tone-amber);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Inks */
+.word {
+  font-weight: 700;
+}
+.wordHot {
+  text-shadow: 0 0 8px currentColor;
+}
+.hair {
+  color: var(--tone-violet);
+  font-weight: 700;
+}
+.band,
+.cup {
+  color: var(--tone-amber);
+  font-weight: 700;
+}
+.skin {
+  color: color-mix(in srgb, var(--fg) 82%, var(--tone-amber));
+}
+.eye {
+  color: var(--fg);
+  font-weight: 700;
+}
+.pupil {
+  color: var(--tone-teal);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--tone-teal) 60%, transparent);
+}
+.shine {
+  color: #fff;
+  font-weight: 700;
+}
+.blush {
+  color: var(--tone-rose);
+}
+.mouth {
+  color: var(--tone-coral);
+  font-weight: 700;
+}
+.hood {
+  color: var(--tone-sky);
+}
+.hand {
+  color: color-mix(in srgb, var(--fg) 82%, var(--tone-amber));
+  font-weight: 700;
+}
+.desk {
+  color: color-mix(in srgb, var(--muted) 45%, var(--surface));
+}
+.plate {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 700;
+}
+.mic {
+  color: var(--muted);
+}
+.micLabel {
+  color: var(--tone-amber);
+  font-weight: 700;
+}
+.crowd {
+  font-weight: 700;
+}
+.flash {
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 0 10px #fff;
+}
+.confetti {
+  font-weight: 700;
+}
+
+/* Hit targets over the art ------------------------------------------------ */
+
+.hit {
+  position: absolute;
+  left: calc(var(--x) * 1ch);
+  top: calc(var(--y) * var(--lh) * 1em);
+  width: calc(var(--w) * 1ch);
+  height: calc(var(--h) * var(--lh) * 1em);
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  font: inherit;
+  color: transparent;
+  cursor: pointer;
+}
+
+.hit:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.hit:focus-visible {
+  outline: 1px dashed var(--accent);
+  outline-offset: 1px;
+}
+
+.hit[data-asking] {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.wordHit:hover {
+  background: color-mix(in srgb, var(--tone-violet) 7%, transparent);
+}
+
+/* Speech bubbles ---------------------------------------------------------- */
+
+.bubbles {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-family: var(--font-mono);
+}
+
+.bubble {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: pre;
+  color: var(--fg);
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.bubbleRow {
+  display: block;
+}
+
+.bubbleQ {
+  color: color-mix(in srgb, var(--fg) 88%, var(--tone-sky));
+}
+
+.bubbleQ .who {
+  color: var(--tone-sky);
+  font-weight: 700;
+}
+
+.bubbleA .who {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.bubbleBorder {
+  color: var(--muted);
+}
+
+/* Wide stages: the bubbles float over the art, in the stage's own box. */
+@container (min-width: 1080px) {
+  .bubbles {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: calc(var(--cols) * 1ch);
+    height: calc(var(--rows) * var(--lh) * 1em);
+    margin: 0;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .bubble {
+    position: absolute;
+    z-index: 2;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+  }
+  .bubbleQ {
+    left: clamp(0%, calc(var(--bx) - 4ch), calc(100% - 36ch));
+    bottom: var(--by);
+  }
+  .bubbleA {
+    left: 73%;
+    top: 19%;
+  }
+}
+
+/* TV lower-third ----------------------------------------------------------- */
+
+.lower {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  margin-top: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  min-height: 2.5rem;
+}
+
+.lowerName {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.lowerTopic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1 1 14rem;
+  padding: var(--space-2) var(--space-4);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.lowerTopic b {
+  color: var(--accent);
+  margin-right: 0.5ch;
+}
+
+.lowerRole {
+  color: var(--muted);
+}
+
+.lowerSep {
+  margin-inline: 1ch;
+  color: var(--muted);
+}
+
+.lowerOn {
+  color: var(--fg);
+}
+
+/* Ask box ------------------------------------------------------------------ */
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.askLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.askInput {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.askInput:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.askButton {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.askButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.askButton:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.askMeta {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Transcript --------------------------------------------------------------- */
+
+.transcript {
+  margin-top: var(--space-6);
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-3);
+}
+
+.transcript summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.transcript summary:hover {
+  color: var(--fg);
+}
+
+.qaList {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.qaItem {
+  margin: 0;
+}
+
+.qaQ {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.qaA {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  max-width: 70ch;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

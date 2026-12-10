@@ -38,8 +38,24 @@ export function ActivityList({ entries }: { entries: Extracurricular[] }) {
   return (
     <ul role="list" className={styles.grid}>
       {entries.map((entry) => (
-        <li key={entry.slug} className={styles.item} data-reveal>
+        <li
+          key={entry.slug}
+          className={`${styles.item} ${entry.image ? styles.featured : ""}`}
+          data-reveal
+        >
           <article className={`spot ${styles.card}`}>
+            {entry.image ? (
+              <div className={styles.shot}>
+                {/* Pre-sized WebP, lazy: next/image would add its client runtime to the first-load bundle. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={entry.image.src}
+                  alt={entry.image.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+            ) : null}
             <h3 className={styles.role}>{entry.role}</h3>
             <p className={styles.organisation}>{entry.organisation}</p>
             <p className={styles.period}>{formatPeriod(entry.period)}</p>

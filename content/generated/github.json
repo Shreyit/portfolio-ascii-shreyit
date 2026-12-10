@@ -28,7 +28,7 @@
   {
     "name": "brsr_tool",
     "url": "https://github.com/Shreyit/brsr_tool",
-    "description": null,
+    "description": "Toolkit for working with Business Responsibility and Sustainability Reporting (BRSR) disclosures.",
     "homepage": null,
     "languages": {
       "Jupyter Notebook": 644127,
@@ -41,7 +41,7 @@
   {
     "name": "cdp_analysis",
     "url": "https://github.com/Shreyit/cdp_analysis",
-    "description": null,
+    "description": "Python notebooks for analyzing corporate climate disclosures reported through CDP.",
     "homepage": null,
     "languages": {
       "Jupyter Notebook": 425210,
@@ -54,7 +54,7 @@
   {
     "name": "dashboard_vulnarbility_tourism",
     "url": "https://github.com/Shreyit/dashboard_vulnarbility_tourism",
-    "description": null,
+    "description": "A dashboard that turns field-survey data from Nainital, Uttarakhand into a Tourism Vulnerability Index",
     "homepage": "https://dashboard-vulnarbility-tourism.vercel.app",
     "languages": {
       "CSS": 67515,
@@ -63,7 +63,9 @@
       "Python": 121657,
       "TypeScript": 286021
     },
-    "topics": [],
+    "topics": [
+      "survey-analysis"
+    ],
     "stars": 1,
     "pushedAt": "2026-10-21T13:04:24Z"
   },
@@ -123,9 +125,34 @@
     "pushedAt": "2026-02-08T22:47:32Z"
   },
   {
+    "name": "nyc-taxi-ml",
+    "url": "https://github.com/Shreyit/nyc-taxi-ml",
+    "description": "Predicting NYC taxi trip duration and fare from 47M+ 2025 TLC trips with a two-stage LightGBM pipeline, plus a live Streamlit app.",
+    "homepage": "https://nyc-taxi-ml.vercel.app/",
+    "languages": {
+      "CSS": 47687,
+      "Dockerfile": 553,
+      "HTML": 583,
+      "Jupyter Notebook": 1852753,
+      "Python": 56616,
+      "TypeScript": 135891
+    },
+    "topics": [
+      "duckdb",
+      "lightgbm",
+      "machine-learning",
+      "machine-learning-algorithms",
+      "pydeck",
+      "python",
+      "regression"
+    ],
+    "stars": 0,
+    "pushedAt": "2026-12-01T08:57:06Z"
+  },
+  {
     "name": "peoples_analytics_safewaterlines",
     "url": "https://github.com/Shreyit/peoples_analytics_safewaterlines",
-    "description": null,
+    "description": "Employee survey analysis for Safewater Lines that identifies opportunities to improve the employee experience.",
     "homepage": null,
     "languages": {
       "AppleScript": 1018,
@@ -143,7 +170,7 @@
   {
     "name": "rinn-microcredit-risk",
     "url": "https://github.com/Shreyit/rinn-microcredit-risk",
-    "description": null,
+    "description": "Machine learning pipeline for predicting microloan default risk, with model benchmarking and decision-threshold tuning.",
     "homepage": null,
     "languages": {
       "Jupyter Notebook": 673627,

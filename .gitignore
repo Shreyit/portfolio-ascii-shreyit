@@ -52,3 +52,6 @@ next-env.d.ts
 
 # raw GIS sources (see scripts/build-india-map.mjs)
 /data/raw/
+
+# scratch research (reference repos, notes)
+/.research/

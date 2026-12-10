@@ -1,0 +1,628 @@
+/* The one-page printout: an ASCII inkjet feeding a résumé, and a till
+   receipt with the short version. Both printouts are cream "paper" with
+   ink text, on purpose, against the dark site. */
+
+.section {
+  --paper: #f1ebdd;
+  --paper-edge: #e2d9c4;
+  --ink: #23201a;
+  --ink-soft: #6d6556;
+  margin-top: var(--space-16);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-sans, var(--font-mono));
+  font-weight: 600;
+  font-size: clamp(1.75rem, 6vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+
+.pixel {
+  font-family: var(--font-pixel), var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--accent);
+}
+
+.intro {
+  max-width: 38rem;
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.stage {
+  display: grid;
+  gap: var(--space-12, 3rem);
+  margin-top: var(--space-8);
+}
+
+@media (min-width: 56rem) {
+  .stage {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    align-items: start;
+  }
+}
+
+/* Printer ---------------------------------------------------------------- */
+
+.left {
+  position: relative;
+  width: 100%;
+  max-width: 27.5rem;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+/* Everything that must line up with the art shares its font size: 46
+   columns of a 0.6em-wide mono glyph fill the column exactly. */
+.printer,
+.slot {
+  font-family: var(--font-mono);
+  font-size: calc(100cqi / 27.6);
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+}
+
+.printer {
+  position: relative;
+  z-index: 2;
+  width: 46ch;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--fg) 46%, var(--bg));
+  white-space: pre;
+}
+
+.stack {
+  color: color-mix(in srgb, var(--paper) 70%, var(--bg));
+}
+
+.brand {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.led {
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  vertical-align: -0.12em;
+  color: var(--tone-lime);
+  background: radial-gradient(
+    circle at 50% 50%,
+    currentColor 0 0.26em,
+    transparent 0.3em
+  );
+  filter: drop-shadow(0 0 3px currentColor);
+  animation: blink 1.4s steps(2, jump-none) infinite;
+}
+
+.status {
+  display: inline-grid;
+}
+
+.ready,
+.busy {
+  grid-area: 1 / 1;
+}
+
+.ready {
+  color: var(--tone-lime);
+}
+
+.busy {
+  visibility: hidden;
+  color: var(--accent);
+}
+
+.rail {
+  position: relative;
+  display: inline-block;
+  color: color-mix(in srgb, var(--fg) 26%, var(--bg));
+}
+
+.head {
+  position: absolute;
+  left: 0;
+  top: 0.1em;
+  bottom: 0.1em;
+  width: 1ch;
+  color: var(--bg);
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+  opacity: 0;
+}
+
+.keys {
+  color: color-mix(in srgb, var(--fg) 62%, var(--bg));
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The sheet leaves through the 40 columns between the printer's feet. */
+.slot {
+  position: relative;
+  z-index: 1;
+  width: 40ch;
+  margin: -0.55em 0 0 3ch;
+  padding: 0 1ch 1.4em;
+  overflow: hidden;
+}
+
+.paper {
+  position: relative;
+  display: block;
+  padding: 1.1em 1.5ch 1.6em;
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--ink) 12%, transparent),
+      transparent 0.8em
+    ),
+    var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow:
+    0 0.6em 1.4em -0.4em rgb(0 0 0 / 0.7),
+    inset 0 0 0 1px var(--paper-edge);
+  rotate: -0.6deg;
+  transform-origin: 50% 0;
+  cursor: zoom-in;
+}
+
+.paper:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* 60 page columns in the paper's 35 inner columns. */
+.page {
+  margin: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  font-size: 0.575em;
+  line-height: 1.25;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.pageName {
+  font-weight: 800;
+  color: #000;
+}
+
+.tap {
+  position: absolute;
+  right: 1ch;
+  bottom: 0.45em;
+  padding: 0.1em 0.7ch;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.6em;
+  display: none;
+}
+
+@media (hover: none) {
+  .tap {
+    display: block;
+  }
+}
+
+/* The loupe (added by printer-motion once the page is out). */
+.left [data-loupe] {
+  position: absolute;
+  z-index: 5;
+  width: var(--lens);
+  height: var(--lens);
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--fg);
+  box-shadow:
+    0 0 0 1px var(--bg),
+    0 12px 28px -8px rgb(0 0 0 / 0.8),
+    inset 0 0 18px rgb(0 0 0 / 0.18);
+  opacity: 0;
+  scale: 0.85;
+  transition:
+    opacity 140ms var(--ease-out),
+    scale 140ms var(--ease-out);
+}
+
+.left [data-loupe][data-on] {
+  opacity: 1;
+  scale: 1;
+}
+
+.left [data-loupe] > pre {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  white-space: pre;
+  transform-origin: 0 0;
+}
+
+/* Receipt ---------------------------------------------------------------- */
+
+.right {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.till {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  width: min(100%, 22.5rem);
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+}
+
+.slit {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: #000;
+  box-shadow:
+    inset 0 1px 2px #000,
+    0 1px 0 color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.tear {
+  width: min(100% - 0.75rem, 21rem);
+  margin-top: -0.5rem;
+  margin-right: 0.75rem;
+  padding: 0 0.6rem 0.8rem 0;
+  overflow: hidden;
+  filter: drop-shadow(5px 6px 0 color-mix(in srgb, var(--accent) 55%, #000));
+}
+
+.receipt {
+  --zz: 7px;
+  container-type: inline-size;
+  padding: 1.4rem 1.1rem calc(1.2rem + var(--zz));
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 3px,
+      color-mix(in srgb, var(--ink) 3%, transparent) 3px 4px
+    ),
+    var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  font-variant-ligatures: none;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--zz)) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom /
+      calc(var(--zz) * 2) var(--zz) repeat-x;
+}
+
+.receipt :where(p) {
+  margin: 0;
+}
+
+.rHead {
+  text-align: center;
+}
+
+.rName {
+  font-family: var(--font-pixel), var(--font-mono);
+  font-size: 1.45rem;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  color: #000;
+}
+
+.rSub {
+  margin-top: 0.2rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.06em;
+}
+
+.rule {
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  margin-block: 0.55rem;
+  line-height: 1;
+}
+
+.rows {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5ch;
+  padding-block: 0.12rem;
+}
+
+.row dt {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  min-width: 4ch;
+  letter-spacing: 0.05em;
+}
+
+.row dt::after {
+  content: "";
+  flex: 1;
+  min-width: 2ch;
+  margin-left: 0.6ch;
+  border-bottom: 2px dotted color-mix(in srgb, var(--ink) 38%, transparent);
+  translate: 0 -0.25em;
+}
+
+.row dd {
+  max-width: 74%;
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  text-wrap: balance;
+}
+
+.total {
+  font-size: 0.95rem;
+}
+
+.total dt {
+  font-weight: 800;
+}
+
+.total dd {
+  color: #000;
+}
+
+.barcode {
+  margin-top: 1rem;
+  overflow: hidden;
+  text-align: center;
+  font-size: calc(100cqi / 18.4);
+  line-height: 0.82;
+  white-space: pre;
+  color: #000;
+}
+
+.barcode > span {
+  display: block;
+}
+
+.digits {
+  margin-top: 0.3rem;
+  text-align: center;
+  letter-spacing: 0.45em;
+  color: var(--ink-soft);
+  font-size: 0.6875rem;
+}
+
+.thanks {
+  margin-top: 0.9rem;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.thanks::before,
+.thanks::after {
+  content: "* ";
+  color: var(--ink-soft);
+}
+
+.thanks::after {
+  content: " *";
+}
+
+/* Buttons ---------------------------------------------------------------- */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: var(--space-6);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+
+.button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.primary:hover {
+  background: color-mix(in srgb, var(--accent) 82%, #fff);
+  color: var(--bg);
+}
+
+.ghost {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button[hidden] {
+  display: none;
+}
+
+.meta {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* Feed states (set by ReceiptIsland / printer-motion) -------------------- */
+
+/* The sheet comes out top first, one line per platen step. */
+.stage[data-print="armed"] .paper {
+  clip-path: inset(0 -2em 100% -2em);
+}
+
+.stage[data-print="page"] .paper {
+  animation: emerge var(--feed-ms, 3s) steps(var(--feed-steps, 48), end) both;
+}
+
+.stage[data-print="armed"] .receipt,
+.stage[data-print="page"] .receipt {
+  transform: translateY(-101%);
+}
+
+.stage[data-print="receipt"] .receipt {
+  animation: feed var(--rcpt-ms, 1.3s) steps(var(--rcpt-steps, 18), end) 120ms
+    both;
+}
+
+.stage[data-print="page"] .head {
+  opacity: 1;
+  animation: sweep 0.7s steps(37, end) infinite alternate;
+}
+
+.stage[data-print="page"] .ready,
+.stage[data-print="receipt"] .ready {
+  visibility: hidden;
+}
+
+.stage[data-print="page"] .busy,
+.stage[data-print="receipt"] .busy {
+  visibility: visible;
+}
+
+.stage[data-print="page"] .led,
+.stage[data-print="receipt"] .led {
+  color: var(--accent);
+  animation-duration: 0.3s;
+}
+
+@keyframes emerge {
+  from {
+    clip-path: inset(0 -2em 100% -2em);
+  }
+  to {
+    clip-path: inset(0 -2em -3em -2em);
+  }
+}
+
+@keyframes feed {
+  from {
+    transform: translateY(-101%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes sweep {
+  to {
+    translate: 37ch 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led {
+    animation: none;
+  }
+
+  .left [data-loupe] {
+    transition: none;
+  }
+
+  .button {
+    transition: none;
+  }
+}
+
+/* Print receipt ---------------------------------------------------------- */
+
+.printSheet {
+  display: none;
+}
+
+@media print {
+  :global(body):has(> .printSheet) {
+    padding: 0;
+    background: #fff;
+  }
+
+  :global(body):has(> .printSheet) > :not(.printSheet) {
+    display: none !important;
+  }
+
+  .printSheet {
+    display: block;
+    width: 80mm;
+    margin: 0 auto;
+    --paper: #fff;
+    --ink: #000;
+    --ink-soft: #444;
+  }
+
+  .printSheet .receipt {
+    transform: none;
+    animation: none;
+    background: #fff;
+    print-color-adjust: exact;
+  }
+}

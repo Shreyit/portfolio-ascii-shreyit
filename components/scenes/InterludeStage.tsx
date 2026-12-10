@@ -1,0 +1,50 @@
+"use client";
+
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import { useLoadWhenVisible } from "@/lib/use-load-when-visible";
+import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
+import type { InterludeLiveProps } from "./InterludeLive";
+import type { SceneId } from "./loaders";
+
+/**
+ * Light shell around an interlude: shows the server frame and, once the
+ * band nears the viewport (and motion is welcome), swaps in the live scene.
+ * The canvas engine, the scene and the sound all load in that chunk.
+ */
+export function InterludeStage(props: {
+  id: SceneId;
+  caption: string;
+  staticText: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const near = useLoadWhenVisible(ref, 0.01);
+  const reduced = useReducedMotion();
+  const [Live, setLive] = useState<ComponentType<InterludeLiveProps> | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!near || reduced) return;
+    let cancelled = false;
+    void import("./InterludeLive").then((mod) => {
+      if (!cancelled) setLive(() => mod.default);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [near, reduced]);
+
+  if (Live && !reduced) return <Live {...props} />;
+  return (
+    <div ref={ref} className="interlude-frame">
+      {props.children}
+    </div>
+  );
+}
