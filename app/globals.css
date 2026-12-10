@@ -1374,42 +1374,8 @@ section[id] {
   margin-left: 0.25ch;
 }
 
-/* Ambient backdrop -------------------------------------------------------- */
-
-.ambient-field {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.ambient-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  font-family: var(--font-mono);
-}
-
-/* Coloured glow under the glyphs, centred on the eased spotlight. */
-.ambient-haze {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(
-      360px circle at var(--fx, 50%) var(--fy, 40%),
-      color-mix(in srgb, var(--spectrum-2) 11%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      900px circle at var(--fx, 50%) var(--fy, 40%),
-      color-mix(in srgb, var(--spectrum-1) 5%, transparent),
-      transparent 70%
-    );
-}
-
-/* Page content sits above the backdrop; panels are opaque, so the field
-   only shows through the blank areas around them. */
+/* Page content sits above the scene interludes, which bleed under the
+   edges of their neighbouring sections. */
 .site-main,
 .site-footer {
   position: relative;
@@ -2152,12 +2118,6 @@ body {
   .site-header nav {
     overflow-x: visible;
   }
-}
-
-/* Effects tiers (lib/perf/governor.ts): "low" hides the ambient field.
-   Panels look the same on every tier (no live blur to drop). */
-[data-fx="low"] .ambient-field {
-  display: none;
 }
 
 /* Skill console ----------------------------------------------------------- */
@@ -2968,7 +2928,7 @@ body {
   }
 }
 
-[data-party] :is(.ambient-field, .portrait-art, .hero-art) {
+[data-party] :is(.portrait-art, .hero-art) {
   animation: party-hue 1.2s linear infinite;
 }
 
@@ -2979,7 +2939,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-party] :is(.ambient-field, .portrait-art, .hero-art) {
+  [data-party] :is(.portrait-art, .hero-art) {
     animation: none;
   }
 }
@@ -3007,9 +2967,24 @@ html {
 
 .interlude {
   position: relative;
+  z-index: 0;
   width: 100vw;
   margin-inline: calc(50% - 50vw);
-  margin-block: var(--space-12);
+  /* Overlap the sections above and below: the scene's masked edges sit
+     behind them, so it reads as backdrop rather than a band. */
+  margin-block: -5rem;
+  pointer-events: none;
+}
+
+.interlude-frame,
+.interlude-meta {
+  pointer-events: auto;
+}
+
+/* Sections stack above the interludes they overlap. */
+.site-main > :not(.interlude) {
+  position: relative;
+  z-index: 1;
 }
 
 .interlude-frame {
@@ -3024,19 +2999,20 @@ html {
   mask-image: linear-gradient(
     to bottom,
     transparent,
-    #000 9%,
-    #000 88%,
+    #000 18%,
+    #000 80%,
     transparent
   );
 }
 
 .interlude-meta {
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2) var(--space-4);
   max-width: 72rem;
-  margin: calc(-1 * var(--space-8)) auto 0;
+  margin: calc(-1 * var(--space-16) - var(--space-8)) auto var(--space-16);
   padding-inline: 16px;
   position: relative;
   color: var(--muted);
@@ -3081,5 +3057,59 @@ html {
   .interlude-model {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Blinking prompt cursor: a CSS step animation, so the hero needs no JS
+   (reduced motion stops it via the global animation rule). */
+.terminal-cursor--blink {
+  animation: cursor-blink 1.2s steps(1) infinite;
+}
+
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Drifting sprites around each interlude (components/scenes/Ornaments). */
+.ornaments {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ornament {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  color: color-mix(in srgb, var(--accent) 70%, transparent);
+  font-size: var(--text-sm);
+  white-space: pre;
+  opacity: 0;
+  animation: ornament-drift var(--t) linear var(--d) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ornament-drift {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ornament {
+    animation: none;
+    opacity: 0.5;
   }
 }

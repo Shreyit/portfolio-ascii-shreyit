@@ -5,7 +5,6 @@ import { SectionNav } from "@/components/SectionNav";
 import { EffectsIsland } from "@/lib/motion/EffectsIsland";
 import { ContactLinks } from "@/components/ContactLinks";
 import { BOOT_INIT_SCRIPT, BootScreen } from "@/components/boot/BootScreen";
-import { AmbientIsland } from "@/components/ambient/AmbientIsland";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
 import { SoundUnlock } from "@/lib/sound/SoundUnlock";
 import styles from "@/components/SectionNav.module.css";
@@ -64,8 +63,6 @@ export default function RootLayout({
       </head>
       <body>
         <BootScreen />
-        {/* Behind everything, outside <main>: it must never paint over content. */}
-        <AmbientIsland />
         <a className="skip-link" href="#main">
           Skip to content
         </a>
