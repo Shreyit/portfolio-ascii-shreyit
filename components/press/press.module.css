@@ -52,7 +52,7 @@
   --visible: 112;
   container-type: inline-size;
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .stage,
@@ -145,6 +145,15 @@
 .recDot {
   background: var(--tone-coral);
 }
+
+/* Small stages: the bug sits above the art instead of over the name. (After
+   the base rule above, or that rule would win.) */
+@container (max-width: 640px) {
+  .bugBar {
+    position: static;
+    margin-bottom: 2px;
+  }
+}
 .rec {
   color: var(--tone-amber);
   font-weight: 700;
@@ -225,12 +234,49 @@
 
 /* Hit targets over the art ------------------------------------------------ */
 
+/* Live stage: one ASCII canvas with real buttons laid over it (positions
+   are percentages of the canvas box, set inline). */
+.liveBox {
+  position: relative;
+  width: 100%;
+}
+
+.liveArt {
+  background: transparent;
+}
+
+.camButton {
+  padding: 0 0.6ch;
+  border: 0;
+  background: transparent;
+  color: var(--tone-amber);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.camButton:hover,
+.camButton[aria-pressed="true"] {
+  color: var(--fg);
+}
+
+.camButton:focus-visible {
+  outline: 1px dashed var(--accent);
+}
+
+@container (max-width: 640px) {
+  /* Crop to the centre columns instead of shrinking the crowd to specks. */
+  .liveBox {
+    width: calc(100% * 112 / 76);
+    margin-left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
 .hit {
   position: absolute;
-  left: calc(var(--x) * 1ch);
-  top: calc(var(--y) * var(--lh) * 1em);
-  width: calc(var(--w) * 1ch);
-  height: calc(var(--h) * var(--lh) * 1em);
   padding: 0;
   border: 0;
   border-radius: 3px;
@@ -326,6 +372,21 @@
   .bubbleA {
     left: 73%;
     top: 19%;
+  }
+}
+
+@container (min-width: 1080px) {
+  .liveBubbles {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 67.2 / 62.4;
+    left: 0;
+    transform: none;
+  }
+  .liveBubbles .bubbleA {
+    left: auto;
+    right: 1%;
+    top: 17%;
   }
 }
 

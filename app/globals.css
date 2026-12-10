@@ -3323,7 +3323,7 @@ html {
 /* Night scenes on paper: the interlude canvases read their palette from
    the stage (localPalette), so they keep the night tokens and draw as a dark
    window into the page; the mask still feathers it top and bottom. */
-:root[data-theme="light"] .interlude-stage {
+:root[data-theme="light"] :is(.interlude-stage, .night-stage) {
   --bg: #06070b;
   --fg: #ecebe4;
   --muted: #8f93a3;
