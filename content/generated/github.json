@@ -52,6 +52,21 @@
     "pushedAt": "2026-08-04T12:33:27Z"
   },
   {
+    "name": "chromolaena-invasion-frontier",
+    "url": "https://github.com/Shreyit/chromolaena-invasion-frontier",
+    "description": "India-wide habitat suitability modelling for Chromolaena odorata using MaxEnt, WorldClim climate, elevation and Sentinel-2 NDVI, with spatial validation, ecological analysis, maps and reproducible Python workflows.",
+    "homepage": null,
+    "languages": {
+      "HTML": 35149,
+      "JavaScript": 4514,
+      "Jupyter Notebook": 13175,
+      "Python": 225156
+    },
+    "topics": [],
+    "stars": 0,
+    "pushedAt": "2026-12-09T05:21:01Z"
+  },
+  {
     "name": "dashboard_vulnarbility_tourism",
     "url": "https://github.com/Shreyit/dashboard_vulnarbility_tourism",
     "description": "A dashboard that turns field-survey data from Nainital, Uttarakhand into a Tourism Vulnerability Index",
@@ -180,7 +195,7 @@
     },
     "topics": [],
     "stars": 0,
-    "pushedAt": "2026-10-26T12:15:39Z"
+    "pushedAt": "2026-12-10T09:53:53Z"
   },
   {
     "name": "SDG-Streamlit-Interactive-Dashboard",

@@ -57,7 +57,6 @@ describe("content layer", () => {
     // Built by concatenation so this test file itself does not contain them.
     const banned = [
       "77598" + "11300",
-      "chromolaena-invasion" + "-frontier",
       "nainital_tourism_" + "reearch",
       "sankhya" + "_landing",
       "github.com/Shreyit/" + "SANKHYA-Timeline",

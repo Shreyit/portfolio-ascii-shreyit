@@ -158,7 +158,6 @@ test("content section renders with Rinn and Nainital, no private repo links", as
     .locator("a[href]")
     .evaluateAll((anchors) => anchors.map((a) => a.getAttribute("href") ?? ""));
   const privateRepos = [
-    "chromolaena-invasion-frontier",
     "nainital_tourism_reearch",
     "sankhya_landing",
     "github.com/Shreyit/SANKHYA-Timeline",
