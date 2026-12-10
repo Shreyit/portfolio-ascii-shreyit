@@ -1,9 +1,16 @@
 import { formatPeriod } from "@/components/ActivityList";
 import type { Achievement, Project } from "@/content/schema";
+import { AsciiGrid } from "@/components/ascii/engine/grid";
 import styles from "./AchievementList.module.css";
+import { TrophyIsland } from "./TrophyIsland";
+import { TROPHY_COLS, TROPHY_ROWS, createTrophyScene } from "./trophy-scene";
 
-// A small ASCII trophy, drawn once for every card.
-const TROPHY = [" ___ ", "(   )", " \\_/ ", "  |  ", " [_] "].join("\n");
+/** The trophy's static frame (no-JS and reduced-motion view). */
+function staticTrophy(): string {
+  const grid = new AsciiGrid(TROPHY_COLS, TROPHY_ROWS);
+  createTrophyScene().staticFrame(grid);
+  return grid.toPlainText();
+}
 
 export function AchievementList({
   entries,
@@ -19,9 +26,9 @@ export function AchievementList({
         const link = project?.links.live ?? project?.links.repo ?? null;
         return (
           <li key={entry.slug} className={`spot ${styles.card}`} data-reveal>
-            <pre className={styles.trophy} aria-hidden="true">
-              {TROPHY}
-            </pre>
+            <TrophyIsland>
+              <pre className={styles.trophy}>{staticTrophy()}</pre>
+            </TrophyIsland>
             <div className={styles.body}>
               <p className={styles.result}>
                 {entry.result} <span>· {formatPeriod(entry.period)}</span>

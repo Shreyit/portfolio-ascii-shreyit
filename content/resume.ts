@@ -73,16 +73,6 @@ export const certifications: Certification[] = [
 
 export const extracurriculars: Extracurricular[] = [
   {
-    slug: "global-colloquium-tiss",
-    role: "Volunteer & Organising Team Member",
-    organisation: "Global Colloquium, TISS Mumbai",
-    period: { start: "2026-05", end: "2026-05" },
-    projectSlug: null,
-    details: [
-      "Contributed and supported the planning, coordination, and smooth execution of activities across teams in backstage logistics.",
-    ],
-  },
-  {
     // BLITZ lives in content/projects.ts (slug "blitz-4-0"); referenced here, not duplicated.
     slug: "blitz-4-0-ref",
     role: "Digital Media & Marketing Head",
@@ -112,14 +102,6 @@ export const extracurriculars: Extracurricular[] = [
       src: "/projects/sankhya.webp",
       alt: "Landing page of the Sankhya sustainable cultural fest site",
     },
-  },
-  {
-    slug: "acumen-business-consulting-club",
-    role: "Member",
-    organisation: "Acumen - Business & Consulting Club, TISS Mumbai",
-    period: { start: "2024-12", end: null },
-    projectSlug: null,
-    details: [],
   },
 ];
 
