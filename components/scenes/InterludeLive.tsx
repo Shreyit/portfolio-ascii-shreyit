@@ -101,6 +101,9 @@ export default function InterludeLive({
           rows={INTERLUDE.rows}
           fps={def.fps ?? 30}
           minFontPx={4}
+          // Full-bleed bands: 1 device pixel per CSS pixel keeps the fill
+          // cost flat on retina screens; the pixel-art scenes stay crisp.
+          maxDpr={1}
           label={caption}
           className="interlude-stage"
           extraColors={def.colors}
