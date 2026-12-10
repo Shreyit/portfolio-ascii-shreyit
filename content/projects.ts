@@ -36,8 +36,7 @@ export const projects: ProjectInput[] = [
     source: "github",
   },
   {
-    // Facts from the study's README (its repo, not yet public). The
-    // repo is private: no link until it is made public.
+    // Facts from the study's README (Shreyit/chromolaena-invasion-frontier).
     slug: "habitat-suitability",
     title: "Habitat suitability",
     period: { start: null, end: null },
@@ -58,7 +57,7 @@ export const projects: ProjectInput[] = [
       "WorldClim",
     ],
     links: { repo: null, live: null },
-    github: null,
+    github: "chromolaena-invasion-frontier",
     featured: true,
     tagline: "Geospatial ML with MaxEnt",
     image: {
