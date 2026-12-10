@@ -183,7 +183,7 @@
   color: var(--ink);
   text-decoration: none;
   box-shadow:
-    0 0.6em 1.4em -0.4em rgb(0 0 0 / 0.7),
+    0 0.6em 1.4em -0.4em rgb(var(--shade) / calc(0.7 * var(--shade-k))),
     inset 0 0 0 1px var(--paper-edge);
   rotate: -0.6deg;
   transform-origin: 50% 0;
@@ -244,8 +244,8 @@
   border: 3px solid var(--fg);
   box-shadow:
     0 0 0 1px var(--bg),
-    0 12px 28px -8px rgb(0 0 0 / 0.8),
-    inset 0 0 18px rgb(0 0 0 / 0.18);
+    0 12px 28px -8px rgb(var(--shade) / calc(0.8 * var(--shade-k))),
+    inset 0 0 18px rgb(var(--shade) / calc(0.18 * var(--shade-k)));
   opacity: 0;
   scale: 0.85;
   transition:
@@ -625,4 +625,11 @@
     background: #fff;
     print-color-adjust: exact;
   }
+}
+
+/* Light theme: the page is already paper, so the printouts go a brighter
+   white to stay distinct sheets. */
+:global(:root[data-theme="light"]) .section {
+  --paper: #fffef9;
+  --paper-edge: #e9e2d0;
 }

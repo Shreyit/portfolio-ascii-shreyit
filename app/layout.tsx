@@ -6,6 +6,8 @@ import { EffectsIsland } from "@/lib/motion/EffectsIsland";
 import { ContactLinks } from "@/components/ContactLinks";
 import { BOOT_INIT_SCRIPT, BootScreen } from "@/components/boot/BootScreen";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
+import { ThemeToggle } from "@/lib/theme/ThemeToggle";
+import { THEME_COLORS, THEME_INIT_SCRIPT } from "@/lib/theme/theme";
 import { SoundUnlock } from "@/lib/sound/SoundUnlock";
 import styles from "@/components/SectionNav.module.css";
 import "lenis/dist/lenis.css";
@@ -45,7 +47,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#050507",
+  // The pre-paint script and the toggle re-point both at the chosen theme.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
+  ],
 };
 
 export default function RootLayout({
@@ -55,10 +61,10 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${jetbrainsMono.variable} ${pixelify.variable}`}
-      style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: BOOT_INIT_SCRIPT }} />
       </head>
       <body>
@@ -72,7 +78,10 @@ export default function RootLayout({
               ~/shreyit
             </a>
             <SectionNav />
-            <SoundToggle />
+            <div className={styles.tools}>
+              <ThemeToggle />
+              <SoundToggle />
+            </div>
           </header>
           <SoundUnlock />
           <EffectsIsland />

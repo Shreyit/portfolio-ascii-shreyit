@@ -11,6 +11,11 @@ export interface CanvasRendererOptions {
   transparent?: boolean;
   /** Colours appended after the theme palette, from index EXTRA_BASE. */
   extraColors?: readonly string[];
+  /**
+   * Read theme tokens from the canvas element rather than <html>, so CSS
+   * can give one canvas its own palette (e.g. night scenes in light mode).
+   */
+  localPalette?: boolean;
 }
 
 export interface RendererStats {
@@ -32,6 +37,7 @@ export class CanvasRenderer {
   private readonly maxDpr: number;
   private readonly transparent: boolean;
   private readonly extraColors: readonly string[];
+  private readonly localPalette: boolean;
   private ctx: CanvasRenderingContext2D | null = null;
   private font: FontMetrics | null = null;
   private layout: CellLayout | null = null;
@@ -63,10 +69,13 @@ export class CanvasRenderer {
     this.maxDpr = options.maxDpr ?? 2;
     this.transparent = options.transparent ?? false;
     this.extraColors = options.extraColors ?? [];
+    this.localPalette = options.localPalette ?? false;
   }
 
   private readPalette(): Palette {
-    const palette = readPalette(document.documentElement);
+    const palette = readPalette(
+      this.localPalette ? this.canvas : document.documentElement,
+    );
     return { ...palette, colors: [...palette.colors, ...this.extraColors] };
   }
 
