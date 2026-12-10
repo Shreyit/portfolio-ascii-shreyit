@@ -13,7 +13,7 @@ import { join } from "node:path";
 //   full-resolution ASCII portrait with its characters and colours ≈22 KB,
 //   and the cursor-scramble SplitText/ScrambleText chunk ≈8 KB). Lazy labs
 //   below the fold load only when scrolled to and are not counted here.
-const TOTAL_BUDGET_KB = 240;
+const TOTAL_BUDGET_KB = 235;
 const TARGETS = [
   // The visitor-facing page.
   { path: "/", criticalKb: 170 },
