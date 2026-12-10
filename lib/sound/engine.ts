@@ -11,7 +11,10 @@ export type Sfx =
   | "chime"
   | "click"
   | "applause"
-  | "shutter";
+  | "shutter"
+  | "riffle"
+  | "deal"
+  | "flip";
 
 export interface SfxOptions {
   /** Stereo position, -1 (left) .. 1 (right). */
@@ -75,6 +78,9 @@ const SFX_TAIL_S: Record<Sfx, number> = {
   click: 0.1,
   applause: 2,
   shutter: 0.3,
+  riffle: 1.1,
+  deal: 0.25,
+  flip: 0.35,
 };
 /** setTargetAtTime reaches ~95% after three time constants: a ~0.8 s fade. */
 const FADE_TAU = 0.8 / 3;
@@ -925,6 +931,67 @@ class WebSoundEngine implements SoundEngine {
           q: 3,
           peak: 0.45,
           attack: 0.0005,
+        });
+        break;
+      case "riffle": {
+        // Two halves of a deck interleaving: a fast, slowing run of paper
+        // ticks, alternating sides, with a soft whoosh as they settle.
+        const n = 26;
+        for (let k = 0; k < n; k++) {
+          const p = k / n;
+          this.burst(bus, t + 0.08 + p * p * 0.55 + rand(0, 0.006), {
+            dur: rand(0.006, 0.014),
+            type: "bandpass",
+            freq: rand(2800, 5200),
+            q: 1.6,
+            peak: rand(0.08, 0.16) * (1 - p * 0.5),
+            attack: 0.0006,
+            pan: k % 2 ? 0.35 : -0.35,
+          });
+        }
+        this.burst(bus, t + 0.7, {
+          color: "pink",
+          dur: 0.16,
+          type: "lowpass",
+          freq: 1400,
+          to: 500,
+          q: 0.6,
+          peak: 0.12,
+          attack: 0.01,
+        });
+        break;
+      }
+      case "deal":
+        // A card sliding across felt.
+        this.burst(bus, t, {
+          color: "pink",
+          dur: 0.12,
+          type: "bandpass",
+          freq: 2200,
+          to: 900,
+          q: 0.9,
+          peak: 0.14,
+          attack: 0.02,
+        });
+        break;
+      case "flip":
+        // Air off the card face, then the tap as it lands.
+        this.burst(bus, t, {
+          dur: 0.14,
+          type: "bandpass",
+          freq: 900,
+          to: 3200,
+          q: 0.8,
+          peak: 0.12,
+          attack: 0.03,
+        });
+        this.burst(bus, t + 0.17, {
+          dur: 0.012,
+          type: "bandpass",
+          freq: 3400,
+          q: 2,
+          peak: 0.22,
+          attack: 0.0006,
         });
         break;
     }
