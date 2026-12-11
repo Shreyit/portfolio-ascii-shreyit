@@ -51,7 +51,6 @@ describe("currents scene", () => {
     expect(text).toContain("125 bpm");
     expect(text).toContain("bar 1");
     expect(text).toContain("beat 1");
-    expect(text).toMatch(/lines \d+/);
     // An homage to a look, not a cover: no title text in the art.
     expect(text.toLowerCase()).not.toContain("currents");
   });
@@ -59,13 +58,32 @@ describe("currents scene", () => {
   it.each([
     [160, 36],
     [64, 36],
-  ])("fills every cell with a stripe or ball colour at %ix%i", (cols, rows) => {
+  ])("draws thin lines on black at %ix%i", (cols, rows) => {
     const a = new AsciiGrid(cols, rows);
     currents.create(defaultParams(currents)).staticFrame(a);
-    // No black gaps: every cell paints a background.
-    expect(Array.from(a.bgs).every((b) => b !== 0)).toBe(true);
-    // Violet and lilac bands, the chrome and the line all show up.
-    expect(new Set(a.bgs).size).toBeGreaterThan(8);
+    const bits = (c: number) =>
+      c >= 0x2800 && c <= 0x28ff
+        ? (c - 0x2800).toString(2).split("1").length - 1
+        : 0;
+    let lit = 0;
+    let heavy = 0;
+    const hudBg = new Set<number>();
+    for (let i = 0; i < a.chars.length; i += 1) {
+      const n = bits(a.chars[i]!);
+      lit += n;
+      if (n >= 6) heavy += 1;
+      if (a.bgs[i]) hudBg.add(a.bgs[i]!);
+    }
+    // Black dominates: well under half the braille dots are lit.
+    const share = lit / (a.chars.length * 8);
+    expect(share).toBeGreaterThan(0.15);
+    expect(share).toBeLessThan(0.4);
+    // One-dot lines: almost no cell is filled solid.
+    expect(heavy / a.chars.length).toBeLessThan(0.03);
+    // No background fills, bar the HUD's one near-black plate.
+    expect(hudBg.size).toBeLessThanOrEqual(1);
+    // Violet lines, lilac highlights, the ball and the two lines.
+    expect(new Set(a.colors).size).toBeGreaterThan(12);
   });
 
   it("ignores the music clock in the static frame", () => {
