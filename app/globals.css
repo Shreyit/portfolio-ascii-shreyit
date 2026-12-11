@@ -312,8 +312,8 @@ body {
 
 /* Terminal ------------------------------------------------------------- */
 
-/* Runs full-screen on the hero laptop (.laptop-screen): no card of its own,
-   it fills the screen and scrolls inside. */
+/* Runs in the hero's floating window (.hypr-win): no card of its own, it
+   fills the window and scrolls inside. */
 .terminal {
   display: flex;
   flex-direction: column;
@@ -1705,8 +1705,8 @@ button:disabled {
 }
 
 /* The fold-down table: a laminate top lit from the window, a thick front
-   edge with a metal trim, and two hinge brackets under it. The laptop sits
-   in the middle; ticket, clock and chai sit around it. */
+   edge with a metal trim, and two hinge brackets under it. The terminal
+   window floats in the middle; ticket, clock and coffee sit around it. */
 .train-table {
   --table: #3a2c3c;
   --table-far: #2a2030;
@@ -1783,8 +1783,7 @@ button:disabled {
   display: grid;
   gap: var(--space-4);
   align-content: end;
-  /* Further back on the table, level with the hinge, clear of the deck. */
-  padding-bottom: 8.75rem;
+  padding-bottom: var(--space-2);
 }
 
 .train-props--left {
@@ -1795,21 +1794,21 @@ button:disabled {
   justify-items: start;
 }
 
-/* Not enough table for props on both sides: the laptop moves left and the
+/* Not enough table for props on both sides: the window moves left and the
    props gather on its right. */
 @media (min-width: 40.0625rem) and (max-width: 75rem) {
   .train-table-top {
     grid-template-columns: minmax(0, 40rem) auto;
     grid-template-rows: 1fr auto;
     grid-template-areas:
-      "laptop left"
-      "laptop right";
+      "win left"
+      "win right";
     justify-content: center;
     align-items: end;
   }
 
-  .laptop {
-    grid-area: laptop;
+  .hypr {
+    grid-area: win;
   }
 
   .train-props--left {
@@ -1827,169 +1826,179 @@ button:disabled {
   font: inherit;
 }
 
-/* The laptop ----------------------------------------------------------- */
+/* The terminal window ------------------------------------------------- */
 
-/* A dark laptop, front-on: the lid is a flat bezel so the terminal stays
-   crisp; only the keyboard deck tilts back in perspective. The screen
-   keeps the night palette in both themes. */
-.laptop {
-  --lid: #1b1a20;
-  --lid-hi: #2c2a33;
-  --deck: #2a2830;
-  --deck-hi: #3b3943;
-  --cap: #141318;
-  --cap-ink: #8d8a99;
-  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+/* One floating window in the style of a Hyprland desktop (Omarchy): a slim
+   bar above it, then the window, rounded, with a 2px two-colour active
+   border, an outer gap and a soft shadow, and no titlebar. Rosé Pine Moon,
+   scoped to the window in both themes; the rest of the site keeps its
+   tokens. */
+.hypr {
+  --rp-base: #232136;
+  --rp-surface: #2a273f;
+  --rp-overlay: #393552;
+  --rp-muted: #6e6a86;
+  --rp-subtle: #908caa;
+  --rp-text: #e0def4;
+  --rp-love: #eb6f92;
+  --rp-gold: #f6c177;
+  --rp-rose: #ea9a97;
+  --rp-foam: #9ccfd8;
+  --rp-iris: #c4a7e7;
+  --gap: var(--space-2);
+  /* The terminal's own tokens, re-pointed at the palette. */
+  --bg: var(--rp-base);
+  --fg: var(--rp-text);
+  --muted: var(--rp-subtle);
+  --accent: var(--rp-gold);
+  --border: var(--rp-overlay);
+  --surface: var(--rp-surface);
+  --error: var(--rp-love);
   position: relative;
+  display: grid;
+  gap: 6px;
   width: 100%;
   min-width: 0;
+  padding: var(--gap);
+  font-family: var(--font-mono);
 }
 
-.laptop-lid {
-  position: relative;
-  padding: 18px 14px 14px;
-  border-radius: 16px 16px 6px 6px;
-  background: linear-gradient(180deg, var(--lid-hi), var(--lid) 30%);
+/* A waybar-like strip: workspaces, a clock, wifi and battery. */
+.hypr-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--rp-base) 88%, transparent);
   box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.55),
-    inset 0 1px 0 rgb(255 255 255 / 0.09),
-    inset 0 0 0 1px rgb(255 255 255 / 0.03),
-    0 -6px 60px var(--glow);
+    inset 0 0 0 1px var(--rp-overlay),
+    0 6px 16px rgb(10 6 20 / 0.35);
+  color: var(--rp-subtle);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  white-space: nowrap;
 }
 
-.laptop-cam {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  translate: -50% 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #3a4a5e, #07080c 60%);
-  box-shadow: 0 0 0 1.5px #0d0c11;
+.hypr-ws {
+  display: flex;
+  gap: 2px;
 }
 
-.laptop-screen {
-  --bg: #06070b;
-  --fg: #ecebe4;
-  --muted: #8f93a3;
-  --accent: #5ee0c8;
-  --border: #1f2330;
-  --surface: #0f1118;
-  --error: #ff7a66;
-  --spectrum-1: #22a9c4;
-  --spectrum-4: #ff8a5c;
-  container-type: inline-size;
-  height: clamp(18rem, 52vh, 26rem);
-  overflow: hidden;
+.hypr-ws > * {
+  min-width: 2.1ch;
+  padding: 0 0.45ch;
   border-radius: 4px;
+  text-align: center;
+}
+
+.hypr-ws > b {
+  background: var(--rp-overlay);
+  color: var(--rp-iris);
+  font-weight: inherit;
+}
+
+.hypr-time {
+  color: var(--rp-text);
+}
+
+.hypr-status {
+  display: flex;
+  justify-content: end;
+  gap: 1.5ch;
+}
+
+/* The window: a gradient border drawn on the border box under a solid
+   padding box, so the 2px edge keeps the 8px radius. */
+.hypr-win {
+  container-type: inline-size;
+  position: relative;
+  height: clamp(18rem, 52vh, 26rem);
+  /* Whole pixels: with a fractional height the output pane never quite
+     reaches its end, so the wheel latches onto it instead of passing on to
+     the page. */
+  height: round(down, clamp(18rem, 52vh, 26rem), 1px);
+  padding-top: 0.875rem;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 8px;
   color: var(--fg);
   background:
-    radial-gradient(
-      ellipse 90% 70% at 50% 0%,
-      color-mix(in srgb, var(--spectrum-1) 9%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(
-      160deg,
-      transparent 60%,
-      color-mix(in srgb, var(--spectrum-4) 6%, transparent)
-    ),
-    #07080d;
+    linear-gradient(var(--rp-base), var(--rp-base)) padding-box,
+    linear-gradient(45deg, var(--rp-iris), var(--rp-rose)) border-box;
   box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 0.8),
-    inset 0 0 40px rgb(0 0 0 / 0.6);
+    0 2px 4px rgb(10 6 20 / 0.3),
+    0 18px 40px -8px rgb(10 6 20 / 0.55);
   transition: box-shadow var(--duration-base) var(--ease-out);
 }
 
-/* Focused: the screen brightens a little at its edges. */
-.laptop-screen:focus-within {
+/* Focused: a faint glow from the border, as if the window were raised. */
+.hypr-win:focus-within {
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
-    inset 0 0 40px rgb(0 0 0 / 0.5),
-    0 0 24px var(--glow);
+    0 2px 4px rgb(10 6 20 / 0.3),
+    0 18px 40px -8px rgb(10 6 20 / 0.55),
+    0 0 22px color-mix(in srgb, var(--rp-iris) 28%, transparent);
 }
 
-/* The base: a thin hinge, then the deck tilted away in perspective, then
-   the front lip with its thumb notch. */
-.laptop-base {
-  position: relative;
-  height: 8.75rem;
-  margin-inline: -1%;
-  perspective: 1600px;
-  perspective-origin: 50% -40%;
+/* No titlebar: the terminal's own bar is hidden here, and a tiny app tag
+   sits in the corner instead. */
+.hypr-win .terminal-bar {
+  display: none;
 }
 
-.laptop-base::before {
-  content: "";
+.hypr-mark {
   position: absolute;
   z-index: 1;
-  top: 0;
-  left: 9%;
-  right: 9%;
+  top: 1px;
+  right: 8px;
+  color: var(--rp-muted);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.hypr-mark::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
   height: 5px;
-  border-radius: 0 0 4px 4px;
-  background: linear-gradient(180deg, #0b0a0e, #24222a);
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--rp-rose);
+  vertical-align: 1px;
 }
 
-.laptop-deck {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  height: 15rem;
-  padding: 16px 5% 14px;
-  border-radius: 6px 6px 14px 14px;
-  background:
-    radial-gradient(ellipse 70% 40% at 50% 0%, var(--glow), transparent 70%),
-    linear-gradient(180deg, var(--deck), var(--deck-hi));
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.05),
-    0 6px 0 #121116,
-    0 6px 0 1px rgb(0 0 0 / 0.5);
-  transform-origin: 50% 0;
-  transform: rotateX(60deg);
+.hypr-win .terminal-body {
+  padding-top: var(--space-2);
+  scrollbar-color: var(--rp-overlay) transparent;
 }
 
-.laptop-keys {
-  display: grid;
-  gap: 5px;
-  width: 100%;
+.hypr-win .t-prompt {
+  color: var(--rp-iris);
 }
 
-.laptop-row {
-  display: flex;
-  gap: 5px;
+.hypr-win .terminal-input {
+  caret-color: var(--rp-rose);
 }
 
-.laptop-key {
-  display: grid;
-  place-items: center;
-  flex-basis: 0;
-  min-width: 0;
-  height: 22px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--cap);
-  box-shadow:
-    inset 0 -2px 0 rgb(0 0 0 / 0.55),
-    0 0 0 1px rgb(0 0 0 / 0.35);
-  color: var(--cap-ink);
-  font-size: 10px;
-  line-height: 1;
+.hypr-win .t-cmd,
+.hypr-win .t-accent {
+  color: var(--rp-gold);
 }
 
-.laptop-pad {
-  width: 38%;
-  height: 4.5rem;
-  border-radius: 8px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.04), transparent);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.08),
-    inset 0 2px 0 rgb(0 0 0 / 0.3);
+.hypr-win .t-link {
+  color: var(--rp-rose);
+}
+
+.hypr-win .t-banner {
+  color: var(--rp-iris);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--rp-iris) 40%, transparent);
+}
+
+.hypr-win ::selection {
+  background: var(--rp-overlay);
+  color: var(--rp-text);
 }
 
 .train-ticket {
@@ -2000,15 +2009,67 @@ button:disabled {
   rotate: -1.5deg;
 }
 
-.train-chai {
+/* The pour-over: a cone on a mug, drops falling from its tip, steam
+   slipping out past it, and a Homebrew install looping beside it. */
+.train-brew {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.train-coffee {
+  --brew: #c98a5a;
+  --mug: var(--hud);
   position: relative;
-  color: #d9a073;
+  color: var(--mug);
+}
+
+.train-drip {
+  position: absolute;
+  left: 5ch;
+  top: 4.8em;
+  width: 1ch;
+  color: var(--brew);
+}
+
+.train-drip i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-style: normal;
+  opacity: 0;
+  animation: train-drip 1.8s ease-in infinite;
+}
+
+.train-drip i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+
+.train-drip i:nth-child(3) {
+  animation-delay: -1.2s;
+}
+
+@keyframes train-drip {
+  0% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0 1.8em;
+    opacity: 0;
+  }
 }
 
 .train-steam {
   position: absolute;
-  left: 2ch;
-  top: 0;
+  left: 7ch;
+  top: 4.4em;
   display: flex;
   gap: 0.1ch;
   color: var(--hud);
@@ -2039,6 +2100,71 @@ button:disabled {
   100% {
     translate: 0.4ch -1em;
     opacity: 0;
+  }
+}
+
+.train-brewlog {
+  font-variant-ligatures: none;
+  --log-cmd: #ea9a97;
+  --log-ok: #f6c177;
+  color: var(--hud-dim);
+  font-size: 0.625rem;
+}
+
+.train-brewlog-cmd {
+  color: var(--log-cmd);
+}
+
+/* The bar and the percentage step together: eleven frames from 0 to 100,
+   then a pause at 100 before it pours again. */
+.train-bar,
+.train-pct {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  color: var(--log-ok);
+}
+
+.train-bar {
+  width: 20ch;
+}
+
+.train-pct {
+  width: 4ch;
+}
+
+.train-bar > span,
+.train-pct > span {
+  display: inline-block;
+}
+
+.train-bar > span {
+  animation: train-pour 4s infinite;
+}
+
+.train-pct > span {
+  animation: train-count 4s infinite;
+}
+
+@keyframes train-pour {
+  0% {
+    translate: -20ch 0;
+    animation-timing-function: steps(11, jump-none);
+  }
+  65%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+@keyframes train-count {
+  0% {
+    translate: 0 0;
+    animation-timing-function: steps(11, jump-none);
+  }
+  65%,
+  100% {
+    translate: -40ch 0;
   }
 }
 
@@ -2109,59 +2235,52 @@ button:disabled {
     display: none;
   }
 
-  /* The laptop takes the table; the props stay in the bag. */
+  /* The window takes the table; the props stay in the bag. */
   .train-table-top {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--space-4) var(--space-2) var(--space-3);
   }
 
-  .train-props {
+  .train-props,
+  .hypr-status > :first-child {
     display: none;
   }
 
-  .laptop-lid {
-    padding: 14px 8px 8px;
-    border-radius: 12px 12px 4px 4px;
+  .hypr {
+    --gap: 0px;
   }
 
-  .laptop-screen {
+  .hypr-win {
     height: 22rem;
   }
 
-  .laptop-screen .terminal {
+  .hypr-win .terminal {
     font-size: 0.8125rem;
   }
 
-  .laptop-screen .terminal-body {
-    padding: var(--space-3);
-  }
-
-  .laptop-base {
-    margin-inline: 3%;
-  }
-
-  .laptop-deck {
-    gap: 6px;
-    padding-inline: 4%;
-  }
-
-  .laptop-keys,
-  .laptop-row {
-    gap: 3px;
-  }
-
-  .laptop-key {
-    height: 16px;
-    font-size: 0;
+  .hypr-win .terminal-body {
+    padding: var(--space-2) var(--space-3) var(--space-3);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .train-tag,
   .train-steam i,
+  .train-drip i,
+  .train-bar > span,
+  .train-pct > span,
   .train-colon,
   .train-spin > span {
     animation: none;
+  }
+
+  /* Still: the cup is poured and the install has finished. */
+  .train-drip {
+    display: none;
+  }
+
+  .train-pct > span {
+    translate: -40ch 0;
   }
 }
 
@@ -4143,7 +4262,7 @@ html {
   --hud-hot: #b4532a;
 }
 
-/* A pale oak laminate; the laptop and its screen stay dark. */
+/* A pale oak laminate; the terminal window stays dark. */
 :root[data-theme="light"] .train-table {
   --table: #c9ad86;
   --table-far: #b89a72;
@@ -4155,6 +4274,12 @@ html {
   color: #6b4a2a;
 }
 
-:root[data-theme="light"] .train-chai {
-  color: #8a4a22;
+:root[data-theme="light"] .train-coffee {
+  --brew: #7a3f1c;
+}
+
+:root[data-theme="light"] .train-brewlog {
+  font-variant-ligatures: none;
+  --log-cmd: #8a3f5a;
+  --log-ok: #6b4a2a;
 }
