@@ -1832,17 +1832,18 @@ export class City {
 
   /** The billboard's caption, drawn over the rain so it stays legible. */
   private drawCaption() {
-    const { C, t, hx0, hx1, hy1, layer, cChar, cFam, cLvl } = this;
+    const { C, t, hx0, hx1, hy1, cChar, cFam, cLvl } = this;
     const W = hx1 - hx0;
     if (W < 8) return;
     const tick = Math.floor(t * 15);
     if (hash2(tick, 3, 404) < 0.035) return;
-    const cap = W >= 18 ? "NEO-KOI // 2077" : "2077";
+    const cap = W >= 19 ? "NEO-KOI // 2077" : "2077";
     const x0 = hx0 + ((W - cap.length) >> 1);
     for (let k = 0; k < cap.length; k += 1) {
       const x = x0 + k;
       const i = (hy1 - 1) * C + x;
-      if (cap[k] === " " || layer[i]! >= 2 || this.isLet[i]) continue;
+      // The caption wins over buildings and frame edges, so it never loses letters.
+      if (cap[k] === " " || this.isLet[i]) continue;
       if (hash2(k, tick, 410) < 0.03) continue;
       cChar[i] = cap.charCodeAt(k);
       cFam[i] = YEL;
