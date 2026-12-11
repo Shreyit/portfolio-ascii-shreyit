@@ -65,14 +65,15 @@ test("the hero has no floating cards and no separate avatar section", async ({
   await expect(page.locator("#whoami")).toHaveCount(0);
 });
 
-test("the terminal runs in one floating window on the laptop's screen, not in a card of its own", async ({
+test("the terminal runs in one floating window on the monitor's screen, not in a card of its own", async ({
   page,
 }) => {
   await page.goto("/");
   const terminal = page.getByRole("region", { name: "Interactive terminal" });
   await expect(terminal).toHaveCount(1);
-  await expect(page.locator(".train-table .laptop")).toHaveCount(1);
-  const win = page.locator(".laptop .laptop-screen .hypr-win");
+  await expect(page.locator(".train-table .desk .monitor")).toHaveCount(1);
+  await expect(page.locator(".train-table .laptop")).toHaveCount(0);
+  const win = page.locator(".monitor .monitor-screen .hypr-win");
   await expect(win).toHaveCount(1);
   await expect(win).toContainText("visitor@shreyit");
   await expect(page.locator(".train-table .terminal")).toHaveCount(1);
@@ -80,13 +81,66 @@ test("the terminal runs in one floating window on the laptop's screen, not in a 
   // The drawing around the screen is decoration, hidden from assistive tech.
   for (const part of [
     ".hypr-bar",
-    ".laptop-base",
-    ".laptop-cam",
-    ".laptop-badge",
-    ".laptop-underglow",
+    ".desk-bias",
+    ".monitor-stand",
+    ".monitor-led",
+    ".desk-front",
   ]) {
     await expect(page.locator(part)).toHaveAttribute("aria-hidden", "true");
   }
+  await expect(page.locator(".desk-front .kb [data-key]")).toHaveCount(82);
+});
+
+test("the neofetch banner is drawn art with its name as text", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/");
+  const banner = page.locator(".hypr-win .terminal-banner").first();
+  await expect(banner.locator("svg path")).toHaveCount(2);
+  await expect(banner).toContainText("SHREYIT");
+  // Wrapped values hang under the value column, not under the labels.
+  const degree = page
+    .locator(".hypr-win .terminal-line--hang")
+    .filter({ hasText: "degree" })
+    .first();
+  await expect(degree).toHaveAttribute("style", /--hang:\s*10/);
+  await context.close();
+});
+
+test("typing in the terminal presses the matching key on the drawn keyboard", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "physical keyboard only");
+  await page.goto("/");
+  const desk = page.locator("[data-desk]");
+  const input = page.locator(".hypr-win .terminal-input");
+  await input.click();
+  await expect(desk).toHaveAttribute("data-desk-ready", "true", {
+    timeout: 10000,
+  });
+  const key = (code: string) => desk.locator(`[data-key="${code}"]`);
+
+  await page.keyboard.down("KeyJ");
+  await expect(key("KeyJ")).toHaveClass(/is-down/);
+  await page.keyboard.up("KeyJ");
+  await expect(key("KeyJ")).not.toHaveClass(/is-down/);
+
+  await page.keyboard.down("Shift");
+  await expect(key("ShiftLeft")).toHaveClass(/is-down/);
+  await page.keyboard.up("Shift");
+  await expect(key("ShiftLeft")).not.toHaveClass(/is-down/);
+
+  await page.keyboard.down(" ");
+  await expect(key("Space")).toHaveClass(/is-down/);
+  await page.keyboard.up(" ");
+  await expect(input).toHaveValue("j ");
+
+  // Clicking drawn keys types too.
+  await key("KeyL").click();
+  await key("KeyS").click();
+  await expect(input).toHaveValue("j ls");
 });
 
 test.describe("with reduced motion", () => {

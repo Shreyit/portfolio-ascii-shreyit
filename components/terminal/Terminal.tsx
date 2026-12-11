@@ -6,9 +6,19 @@ import {
   useId,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
-import type { Line, TerminalData } from "./types";
+import {
+  BANNER_STROKE,
+  CELL_H,
+  CELL_W,
+  bannerArt,
+  hangingIndent,
+  isBannerLine,
+} from "./layout";
+import type { Line, Segment, TerminalData } from "./types";
 
 type CommandsModule = typeof import("./commands");
 
@@ -212,59 +222,113 @@ function Lines({
   lines: Line[];
   onRun: (command: string) => void;
 }) {
-  return lines.map((line, i) => {
+  const out: ReactNode[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? [];
+    if (isBannerLine(line)) {
+      // Consecutive banner rows are drawn together as one picture.
+      const rows: Line[] = [];
+      while (i < lines.length && isBannerLine(lines[i] ?? [])) {
+        rows.push(lines[i] ?? []);
+        i++;
+      }
+      i--;
+      out.push(<Banner key={i} rows={rows} />);
+      continue;
+    }
+    const hang = hangingIndent(line);
     const isBullet = line[0]?.text === "  - ";
-    return (
+    out.push(
       <div
         key={i}
         className={
-          isBullet ? "terminal-line terminal-line--bullet" : "terminal-line"
+          hang === null
+            ? "terminal-line"
+            : isBullet
+              ? "terminal-line terminal-line--hang terminal-line--bullet"
+              : "terminal-line terminal-line--hang"
+        }
+        style={
+          hang === null ? undefined : ({ "--hang": hang } as CSSProperties)
         }
       >
         {line.length === 0
-          ? " "
-          : line.map((segment, j) => {
-              const className = segment.tone ? `t-${segment.tone}` : undefined;
-              if (segment.href) {
-                const samePage = segment.href.startsWith("#");
-                return (
-                  <a
-                    key={j}
-                    className="t-link"
-                    href={segment.href}
-                    {...(samePage
-                      ? {}
-                      : { target: "_blank", rel: "noopener noreferrer" })}
-                  >
-                    {segment.text}
-                  </a>
-                );
-              }
-              if (segment.cmd) {
-                const command = segment.cmd;
-                return (
-                  <button
-                    key={j}
-                    type="button"
-                    className={
-                      segment.tone ? `t-cmd t-${segment.tone}` : "t-cmd"
-                    }
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onRun(command);
-                    }}
-                  >
-                    {segment.text}
-                  </button>
-                );
-              }
-              return (
-                <span key={j} className={className}>
-                  {segment.text}
-                </span>
-              );
-            })}
-      </div>
+          ? " "
+          : line.map((segment, j) => (
+              <Seg key={j} segment={segment} onRun={onRun} />
+            ))}
+      </div>,
     );
-  });
+  }
+  return out;
+}
+
+/**
+ * Block lettering as vector art: one cell per character, filled blocks and
+ * box-drawing strokes, so it lines up exactly in any font and scales with
+ * the window. The text itself is there for screen readers.
+ */
+function Banner({ rows }: { rows: Line[] }) {
+  const art = bannerArt(rows.map((r) => r.map((s) => s.text).join("")));
+  const alt = rows.flat().find((s) => s.alt)?.alt;
+  return (
+    <div className="terminal-line terminal-banner">
+      <svg
+        className="t-banner"
+        viewBox={`0 0 ${art.cols * CELL_W} ${art.rows * CELL_H}`}
+        style={{ "--banner-cols": art.cols } as CSSProperties}
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d={art.fill} fill="currentColor" />
+        <path
+          d={art.stroke}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={BANNER_STROKE}
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        />
+      </svg>
+      {alt ? <span className="visually-hidden">{alt}</span> : null}
+    </div>
+  );
+}
+
+function Seg({
+  segment,
+  onRun,
+}: {
+  segment: Segment;
+  onRun: (command: string) => void;
+}) {
+  const className = segment.tone ? `t-${segment.tone}` : undefined;
+  if (segment.href) {
+    const samePage = segment.href.startsWith("#");
+    return (
+      <a
+        className="t-link"
+        href={segment.href}
+        {...(samePage ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+      >
+        {segment.text}
+      </a>
+    );
+  }
+  if (segment.cmd) {
+    const command = segment.cmd;
+    return (
+      <button
+        type="button"
+        className={segment.tone ? `t-cmd t-${segment.tone}` : "t-cmd"}
+        onClick={(event) => {
+          event.stopPropagation();
+          onRun(command);
+        }}
+      >
+        {segment.text}
+      </button>
+    );
+  }
+  return <span className={className}>{segment.text}</span>;
 }

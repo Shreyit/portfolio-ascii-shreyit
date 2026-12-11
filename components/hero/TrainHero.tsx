@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AsciiGrid } from "@/components/ascii/engine/grid";
+import { DeskIsland } from "./DeskIsland";
+import { KEYBOARD } from "./keyboard-layout";
 import { TrainIsland } from "./TrainIsland";
 import {
   STILL_FILLS,
@@ -144,10 +146,10 @@ function LuggageTag() {
 
 /**
  * The fold-down table under the window: a laminate top with its edge and
- * hinge brackets, an RGB gaming laptop whose screen runs one floating
- * Hyprland-style terminal window (with a slim bar above it) with the live
- * terminal in it, and the ticket, clock and a pour-over brewing coffee
- * around it. All of it is decoration except what is in the window.
+ * hinge brackets, a desk setup (monitor, keyboard, mouse) whose screen runs
+ * one floating Hyprland-style terminal window (with a slim bar above it)
+ * with the live terminal in it, and the ticket, clock and a pour-over
+ * brewing coffee around it. All of it is decoration except what is in the window.
  */
 function Table({ screen }: { screen: ReactNode }) {
   return (
@@ -174,7 +176,7 @@ function Table({ screen }: { screen: ReactNode }) {
           </pre>
         </div>
 
-        <Laptop screen={screen} />
+        <Desk screen={screen} />
 
         <div className="train-props train-props--right" aria-hidden="true">
           <Brew />
@@ -188,93 +190,67 @@ function Table({ screen }: { screen: ReactNode }) {
   );
 }
 
-/** Keyboard rows: legend, width in key units (default 1), and a flag. */
-type Key = readonly [label: string, units?: number, kind?: "wasd"];
-const KEY_ROWS: readonly (readonly Key[])[] = [
-  [
-    ["esc"],
-    ...Array.from({ length: 12 }, (_, i) => [`f${i + 1}`] as const),
-    ["del"],
-  ],
-  [["`"], ..."1234567890-=".split("").map((k) => [k] as const), ["bksp", 2]],
-  [
-    ["tab", 1.5],
-    ["q"],
-    ["w", 1, "wasd"],
-    ..."ertyuiop[]".split("").map((k) => [k] as const),
-    ["\\", 1.5],
-  ],
-  [
-    ["caps", 1.75],
-    ["a", 1, "wasd"],
-    ["s", 1, "wasd"],
-    ["d", 1, "wasd"],
-    ..."fghjkl;'".split("").map((k) => [k] as const),
-    ["enter", 2.25],
-  ],
-  [
-    ["shift", 2.25],
-    ..."zxcvbnm,./".split("").map((k) => [k] as const),
-    ["shift", 2.75],
-  ],
-  [
-    ["ctrl", 1.25],
-    ["fn", 1.25],
-    ["\u2756", 1.25],
-    ["alt", 1.25],
-    ["", 4.5],
-    ["alt", 1.25],
-    ["ctrl", 1.25],
-    ["\u25c2"],
-    ["\u25b4\u25be"],
-    ["\u25b8"],
-  ],
-];
-
 /**
- * An RGB gaming laptop: a flat, crisp lid whose screen shows the desktop
- * (a dark grid wallpaper) with the Hyprland window on it, and a keyboard
- * deck tipped back in perspective with a rainbow wave running under the
- * keys, a light bar on its front edge and a glow on the table under it.
- * Everything but the screen's window is aria-hidden decoration.
+ * The desk on the table: an external monitor on a slim stand, with a soft
+ * bias light on the wall behind it, its screen running the Hyprland desktop
+ * with the live terminal; in front, a 75% mechanical keyboard in Rosé Pine
+ * Moon caps and a mouse on a small pad, laid flat in perspective. The keys
+ * are addressed by KeyboardEvent.code (data-key) so DeskIsland can press
+ * them as the visitor types. Everything but the window is aria-hidden.
  */
-function Laptop({ screen }: { screen: ReactNode }) {
+function Desk({ screen }: { screen: ReactNode }) {
   return (
-    <div className="laptop">
-      <span className="laptop-underglow" aria-hidden="true" />
-      <div className="laptop-lid">
-        <span className="laptop-cam" aria-hidden="true" />
-        <div className="laptop-screen">
-          <HyprWindow screen={screen} />
-        </div>
-        <span className="laptop-badge" aria-hidden="true">
-          <i />
-        </span>
-      </div>
-      <div className="laptop-base" aria-hidden="true">
-        <div className="laptop-hinge" />
-        <div className="laptop-deck">
-          <div className="laptop-kb">
-            {KEY_ROWS.map((row, r) => (
-              <div key={r} className="laptop-row">
-                {row.map(([label, units = 1, kind], k) => (
-                  <span
-                    key={k}
-                    className={
-                      kind ? "laptop-key laptop-key--wasd" : "laptop-key"
-                    }
-                    style={{ flexGrow: units }}
-                  >
-                    {label}
-                  </span>
-                ))}
-              </div>
-            ))}
-            <span className="laptop-wave" />
+    <div className="desk" data-desk>
+      <span className="desk-bias" aria-hidden="true" />
+      <div className="monitor">
+        <div className="monitor-panel">
+          <div className="monitor-screen">
+            <HyprWindow screen={screen} />
           </div>
-          <span className="laptop-pad" />
-          <span className="laptop-front" />
+          <span className="monitor-led" aria-hidden="true" />
         </div>
+        <div className="monitor-stand" aria-hidden="true">
+          <span className="monitor-neck" />
+          <span className="monitor-foot" />
+        </div>
+      </div>
+      <div className="desk-front" aria-hidden="true">
+        <div className="desk-plane">
+          <Keyboard />
+          <div className="desk-pad">
+            <span className="desk-mouse">
+              <i className="desk-mouse-wheel" />
+            </span>
+          </div>
+        </div>
+      </div>
+      <DeskIsland />
+    </div>
+  );
+}
+
+/** The 75% board: a dark case, a plate, keycaps placed on a quarter-unit grid. */
+function Keyboard() {
+  return (
+    <div className="kb">
+      <div className="kb-plate">
+        {KEYBOARD.map((row, r) =>
+          row.map((key) => (
+            <span
+              key={key.code}
+              className={`kb-key kb-key--${key.tone}`}
+              data-key={key.code}
+              data-char={key.char}
+              style={{
+                gridColumn: `${key.col} / span ${Math.round(key.w * 4)}`,
+                gridRow: r === 0 ? 1 : r + 2,
+              }}
+            >
+              {key.label}
+            </span>
+          )),
+        )}
+        <span className="kb-knob" />
       </div>
     </div>
   );

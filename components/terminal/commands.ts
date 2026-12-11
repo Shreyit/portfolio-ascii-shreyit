@@ -409,7 +409,9 @@ export const COMMANDS: Command[] = [
         seg(v),
       ];
       return out(
-        ...BANNER.map((row): Line => [seg(row, "banner")]),
+        ...BANNER.map((row, i): Line => [
+          { text: row, tone: "banner", ...(i === 0 ? { alt: "SHREYIT" } : {}) },
+        ]),
         blank,
         kv("user", data.profile.name),
         kv("degree", data.profile.degree),
