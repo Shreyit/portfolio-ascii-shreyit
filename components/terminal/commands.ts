@@ -248,6 +248,16 @@ const DIRECTORIES = [
   "certifications",
 ] as const;
 
+/** Bare words that stand for a command (see runCommand). */
+const SHORTCUTS: Record<string, string> = {
+  ...Object.fromEntries(DIRECTORIES.map((d) => [d, `ls ${d}`])),
+  user: "whoami",
+  degree: "ls education",
+  school: "ls education",
+  college: "ls education",
+  focus: "skills",
+};
+
 // "ANSI Shadow" figlet lettering: solid blocks with an outlined shadow.
 const BANNER = [
   "███████╗██╗  ██╗██████╗ ███████╗██╗   ██╗██╗████████╗",
@@ -391,8 +401,11 @@ export const COMMANDS: Command[] = [
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, 5)
         .map(([name]) => name);
+      // Keys are runnable (see SHORTCUTS) and styled as labels, not as
+      // the gold command words.
       const kv = (k: string, v: string): Line => [
-        seg(pad(k, 10), "accent"),
+        { text: k, tone: "key", cmd: k },
+        seg(pad("", 10 - k.length)),
         seg(v),
       ];
       return out(
@@ -746,7 +759,12 @@ export const COMMANDS: Command[] = [
         [seg("  )  )")],
         [seg(" ┌─────┐")],
         [seg(" │     │]")],
-        [seg("brewing... ☕ fieldwork runs on chai, actually.", "muted")],
+        [
+          seg(
+            "brewing... ☕ brew install coffee: done. fieldwork runs on it.",
+            "muted",
+          ),
+        ],
       ),
   },
   {
@@ -853,6 +871,10 @@ export function runCommand(input: string, ctx: CommandContext): CommandResult {
   if (!name) return { lines: [] };
   const command = findCommand(name);
   if (command) return command.run(args, ctx);
+  // Section names and the neofetch keys work on their own: `projects`,
+  // `degree`, `user`... run what they point at.
+  const shortcut = SHORTCUTS[name.toLowerCase()];
+  if (shortcut) return runCommand(shortcut, ctx);
 
   const suggestion = COMMANDS.filter((c) => !c.hidden)
     .map((c) => ({ c, d: distance(name.toLowerCase(), c.name) }))
