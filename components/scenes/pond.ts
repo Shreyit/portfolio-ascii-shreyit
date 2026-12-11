@@ -6,33 +6,49 @@
 // steer on smooth noise and light the grass and water around them.
 import type { AsciiGrid } from "@/components/ascii/engine/grid";
 import type { AsciiScene, PointerInput } from "@/components/ascii/engine/scene";
-import { CH, clamp, fbm, hash2, noise2, pick, rng, SceneColors } from "./kit";
+import {
+  bayer8,
+  CH,
+  clamp,
+  fbm,
+  hash2,
+  hud,
+  hudRow,
+  noise2,
+  pick,
+  rng,
+  SceneColors,
+} from "./kit";
 import type { SceneDef, SceneParams } from "./types";
 
 // ---- palette (≤ 80) -------------------------------------------------------
 const pal = new SceneColors();
 const SKY = pal.ramp(
-  ["#04060d", "#070b18", "#0b1124", "#10182f", "#152038"],
-  5,
-);
-const CLOUD = pal.ramp(["#18213a", "#26314f", "#3a4868"], 3);
-const STAR = pal.ramp(["#4a5472", "#a8b2cf", "#fffbe8"], 3);
-const MOON = pal.add("#f2efd9");
-const MOON_DARK = pal.add("#c9c3a6");
-const HALO = pal.ramp(["#141c34", "#18213d"], 2);
-const TREE = pal.ramp(["#0b1814", "#132820", "#21402f"], 3);
-const TREE_BG = pal.add("#060c0b");
-const GRASS = pal.ramp(
-  ["#0e2217", "#16361f", "#22502c", "#357040", "#55965a", "#8cc47a"],
+  ["#03050c", "#060a17", "#0a1024", "#101a33", "#18254a", "#22325a"],
   6,
 );
-const SOIL_BG = pal.ramp(["#070d09", "#0a140d"], 2);
+const CLOUD = pal.ramp(["#1e2a48", "#36476c"], 2);
+const STAR = pal.ramp(["#4a5472", "#a8b2cf", "#fffbe8"], 3);
+const MOON = pal.add("#f4f0da");
+const MOON_DARK = pal.add("#cfc8a8");
+const HALO = pal.ramp(["#16223f", "#1e2d50", "#2a3c64"], 3);
+// Far ridge and the hazy back row of pines, then the near trees.
+const HILL = pal.ramp(["#0c1426", "#111c31"], 2);
+const TREE_FAR = pal.ramp(["#16243a", "#22344a"], 2);
+const TREE = pal.ramp(["#0b1814", "#14291f", "#2a4a37"], 3);
+const TREE_BG = pal.add("#060c0b");
+const FOG = pal.ramp(["#131f36", "#1c2b47"], 2);
+const GRASS = pal.ramp(
+  ["#0e2217", "#18381f", "#28562f", "#3f7a46", "#79b46c"],
+  5,
+);
+const SOIL_BG = pal.ramp(["#060b08", "#0a140d"], 2);
 const FLOWER = pal.add("#b9a6e6");
-const REED = pal.ramp(["#1f4029", "#3c6a3c", "#5f8a4c"], 3);
+const REED = pal.ramp(["#2a5030", "#5f8a4c"], 2);
 const CATTAIL = pal.add("#6b4a2c");
 const WATER = pal.ramp(
   [
-    "#132c45",
+    "#14304a",
     "#1b4462",
     "#245e7c",
     "#2e7a92",
@@ -43,21 +59,25 @@ const WATER = pal.ramp(
   ],
   8,
 );
-const WATER_BG = pal.ramp(["#0f2540", "#0b1c33", "#081628", "#06111f"], 4);
-const ROCK = pal.ramp(
-  ["#141922", "#202836", "#2e3848", "#414e63", "#5b6b84", "#8494ae"],
-  6,
+// Near the far shore the water mirrors the sky; it deepens toward us.
+const WATER_BG = pal.ramp(
+  ["#132a48", "#0f2240", "#0c1b34", "#09162a", "#071120"],
+  5,
 );
-const CLIFF_BG = pal.ramp(["#0b0f16", "#10151f"], 2);
+const REFL_BG = pal.ramp(["#1d3456", "#2c4a70", "#46668c"], 3);
+const SHADOW_BG = pal.add("#050d18"); // trees and cliff mirrored in the pond
+const ROCK = pal.ramp(
+  ["#111620", "#1c2432", "#2b3546", "#435069", "#6c7d99"],
+  5,
+);
+const CLIFF_BG = pal.ramp(["#080b11", "#0c1018", "#111722"], 3);
 const MOSS = pal.ramp(["#25432b", "#3f6b3a"], 2);
-const FALL_BG = pal.add("#12304a");
+const FALL_BG = pal.ramp(["#14344f", "#1d4766"], 2);
 const FALL = pal.ramp(["#3f7ea6", "#7cb8d8", "#cdeaf6", "#f6fcff"], 4);
 const FIREFLY = pal.ramp(["#6e5c28", "#c9a74a", "#ffeb7a"], 3);
 const GLOW_BG = pal.add("#1f1c0e");
 const KNIGHT = pal.add("#e8edf5");
-const KNIGHT_SH = pal.add("#9aa5b8");
 const PLUME = pal.add("#e0525a");
-const GLINT = pal.add("#ffffff");
 const MIST = pal.ramp(["#4d667e", "#8aa4ba", "#c8d8e4"], 3);
 
 // Cell materials.
@@ -69,6 +89,7 @@ const T_LAND = 4;
 const T_ROCK = 5;
 const T_MOON = 6;
 const T_STREAM = 7;
+const T_HILL = 8;
 
 const DT = 1 / 60; // fixed physics step
 const GRAV = 50; // rows / s² for falling water and spray
@@ -94,7 +115,7 @@ const C_QUOTE = code("'");
 const C_COLON = code(":");
 const C_EQ = code("=");
 const FALL_CH = "|¦:|!|'|";
-const ROCK_CH = " .,:;%#▓";
+const ROCK_CH = "   ..:;=";
 const MIST_CH = ".·:░░";
 
 export class Pond {
@@ -157,6 +178,7 @@ export class Pond {
   kMin = 0;
   kMax = 0;
   reeds = new Int16Array(0);
+  ripples = 0;
   // pointer
   lastPx = -1;
   lastPy = -1;
@@ -193,21 +215,21 @@ export class Pond {
     this.ob = new Uint8Array(N);
     this.plife.fill(0);
 
-    const hz = (this.hz = Math.round(H * 0.47));
+    const hz = (this.hz = Math.round(H * 0.5));
     const pT = (this.pT = hz + 1);
-    const pBot = Math.round(H * 0.84);
-    const lipY = (this.lipY = Math.round(H * 0.17));
-    const wfW = Math.max(3, Math.round(W * 0.035));
-    const wx0 = (this.wx0 = Math.round(W * 0.2));
+    const pBot = Math.round(H * 0.83);
+    const lipY = (this.lipY = Math.round(H * 0.28));
+    const wfW = Math.max(3, Math.round(W * 0.055));
+    const wx0 = (this.wx0 = Math.round(W * 0.19));
     const wx1 = (this.wx1 = wx0 + wfW - 1);
-    this.mx = Math.round(W * 0.79);
-    this.my = Math.max(3, Math.round(H * 0.15));
+    this.mx = Math.round(W * 0.7);
+    this.my = Math.max(4, Math.round(H * 0.3));
     const type = this.type;
 
     // Pond: a noisy superellipse, flat along the far shore, plus a plunge
     // pool under the falls.
-    const cx = W * 0.55;
-    const rx = W * 0.37;
+    const cx = W * 0.56;
+    const rx = W * 0.4;
     const cy = (pT + pBot) / 2;
     const ry = (pBot - pT) / 2 + 0.7;
     for (let y = pT; y < H; y += 1) {
@@ -224,7 +246,7 @@ export class Pond {
     const rocks: [number, number, number, number][] = [
       [wx1 + 6, pT + 1.6, Math.max(1.6, W * 0.016), 0.9],
       [W * 0.6, cy + 0.6, Math.max(2, W * 0.024), 1.1],
-      [W * 0.81, pT + 1.2, Math.max(1.5, W * 0.015), 0.8],
+      [W * 0.84, pT + 1.2, Math.max(1.5, W * 0.015), 0.8],
       [W * 0.42, pBot - 1, Math.max(1.3, W * 0.012), 0.7],
     ];
     for (const [ox, oy, orx, ory] of rocks) {
@@ -248,16 +270,16 @@ export class Pond {
     for (let x = 0; x < W; x += 1) {
       let t: number;
       if (x < wx0 - 2) {
-        t = lipY - 1 - ((wx0 - 2 - x) / Math.max(1, wx0)) * H * 0.12;
+        t = lipY - 1 - ((wx0 - 2 - x) / Math.max(1, wx0)) * H * 0.1;
       } else if (x <= wx1 + 1) {
         t = x < wx0 ? lipY - 1 : lipY;
       } else {
-        t = lipY + (x - wx1 - 1) * 0.85;
+        t = lipY + (x - wx1 - 1) * 0.7;
       }
       top[x] = t + (noise2(x * 0.35, 1.5, 3) - 0.5) * 2;
     }
     // Below the horizon the cliff foot runs right up to the water's edge,
-    // then recedes into the bottom-left corner under the pond.
+    // then gives way to the near bank's grass.
     let foot = wx0 - 2;
     for (let y = 0; y < H; y += 1) {
       let pl = -1;
@@ -268,7 +290,8 @@ export class Pond {
           break;
         }
       }
-      if (y >= hz) foot = pl >= 0 ? pl : foot - 1.6;
+      if (y >= hz)
+        foot = pl >= 0 && y < pT + 3 ? pl : Math.min(foot, pl < 0 ? W : pl) - 4;
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x;
         if (type[i] !== T_SKY) continue;
@@ -286,30 +309,57 @@ export class Pond {
       }
     }
 
-    // Trees: pines along the far bank and a few on the cliff top.
-    const trees: [number, number, number][] = [];
-    for (let x = wx1 + 2; x < W + 2;) {
-      const nearMoon = Math.abs(x - this.mx) < W * 0.08 ? 0.5 : 1;
-      const ht = Math.round(
-        H * (0.07 + 0.17 * noise2(x * 0.15, 2, 11)) * nearMoon + r() * 2,
-      );
+    const baseCh = this.baseCh;
+    const baseFg = this.baseFg;
+    const baseBg = this.baseBg;
+
+    // A far ridge behind the trees (lower where the moon sits), so the sky
+    // steps back in layers instead of ending in one flat band.
+    for (let x = 0; x < W; x += 1) {
+      const nearMoon = Math.min(1, Math.abs(x - this.mx) / (W * 0.12));
+      const ridge =
+        hz -
+        1 -
+        H *
+          (0.05 + 0.13 * fbm(x * 0.025, 3.1, 3, 17)) *
+          (0.45 + 0.55 * nearMoon);
+      for (let y = Math.max(0, Math.floor(ridge)); y < hz; y += 1) {
+        const i = y * W + x;
+        if (type[i] !== T_SKY) continue;
+        type[i] = T_HILL;
+        baseBg[i] = HILL[y - ridge < 1.5 ? 1 : 0]!;
+      }
+    }
+
+    // Trees: a hazy back row along the far bank, a nearer row of taller
+    // pines in clumps, and a few on the cliff top.
+    const trees: [number, number, number, number][] = [];
+    for (let x = wx1 + 3; x < W + 2;) {
       const tp = top[Math.min(W - 1, x)]!;
       const base = tp < hz ? Math.ceil(tp) - 1 : hz - 1;
-      if (base - ht > 1) trees.push([x, base, Math.min(ht, base - 2)]);
-      x += 2 + Math.floor(r() * 3);
+      const ht = Math.round(H * (0.05 + 0.06 * noise2(x * 0.3, 5, 12)));
+      if (base - ht > 1) trees.push([x, base, ht, 0]);
+      x += 2 + Math.floor(r() * 2);
+    }
+    for (let x = wx1 + 2; x < W + 2;) {
+      const nearMoon = Math.abs(x - this.mx) < W * 0.08 ? 0.45 : 1;
+      const clump = noise2(x * 0.07, 2, 11);
+      const ht = Math.round(H * (0.06 + 0.22 * clump) * nearMoon + r() * 2);
+      const tp = top[Math.min(W - 1, x)]!;
+      const base = tp < hz ? Math.ceil(tp) - 1 : hz - 1;
+      if (clump > 0.3 && base - ht > 1)
+        trees.push([x, base, Math.min(ht, base - 2), 1]);
+      x += 2 + Math.floor(r() * 4);
     }
     for (let x = 1; x < wx0 - 6;) {
       const ht = Math.round(H * (0.08 + 0.08 * r()));
       const base = Math.ceil(top[x]!) - 1;
-      if (base - ht > 1) trees.push([x, base, ht]);
+      if (base - ht > 1) trees.push([x, base, ht, 1]);
       x += 3 + Math.floor(r() * 5);
     }
-    // Draw far (short) trees first so taller ones overlap them.
-    trees.sort((a, b) => a[2] - b[2]);
-    const baseCh = this.baseCh;
-    const baseFg = this.baseFg;
-    const baseBg = this.baseBg;
-    for (const [tx, tb, th] of trees) {
+    // Back row first, then short trees before tall ones so they overlap.
+    trees.sort((a, b) => a[3] - b[3] || a[2] - b[2]);
+    for (const [tx, tb, th, near] of trees) {
       for (let k = 0; k <= th; k += 1) {
         const y = tb - th + k;
         if (y < 0 || y >= H) continue;
@@ -318,33 +368,44 @@ export class Pond {
           if (x < 0 || x >= W) continue;
           const i = y * W + x;
           const tt = type[i]!;
-          if (tt !== T_SKY && tt !== T_TREE) continue;
+          if (tt !== T_SKY && tt !== T_TREE && tt !== T_HILL) continue;
           type[i] = T_TREE;
+          const edgeL = x === tx - hw;
+          const edgeR = x === tx + hw;
+          // Boughs: tiers of /\ with a lit shoulder on the moon side.
+          const tier = (k + (tx & 1)) % 3 === 0;
           const ch =
             k === 0
               ? C_CARET
-              : x === tx - hw
+              : edgeL
                 ? C_SLASH
-                : x === tx + hw
+                : edgeR
                   ? C_BSLASH
-                  : hash2(x, y, 2) < 0.5
+                  : tier && hw > 1
                     ? C_CARET
-                    : code("A");
+                    : hash2(x, y, 2) < (near ? 0.75 : 0.4)
+                      ? code("A")
+                      : 32;
           baseCh[i] = ch;
-          // Moonlight from the right catches the right flank.
-          baseFg[i] =
-            x >= tx + hw - 1 && hw > 0
-              ? TREE[2]!
-              : hash2(x, y, 3) < 0.5
-                ? TREE[1]!
-                : TREE[0]!;
-          baseBg[i] = TREE_BG;
+          if (near) {
+            baseFg[i] =
+              x >= tx + hw - 1 && hw > 0
+                ? TREE[2]!
+                : hash2(x, y, 3) < 0.5
+                  ? TREE[1]!
+                  : TREE[0]!;
+            baseBg[i] = TREE_BG;
+          } else {
+            baseFg[i] = TREE_FAR[x >= tx + hw - 1 ? 1 : 0]!;
+            baseBg[i] = HILL[0]!;
+          }
         }
       }
     }
 
-    // Moon (two square pixels per cell via ▀) with a halo.
-    const R = Math.max(2.2, W * 0.022);
+    // Sky: a dithered gradient brightening toward the horizon, a soft
+    // dithered halo, and the moon (two square pixels per cell via ▀).
+    const R = Math.max(2.6, W * 0.028);
     for (let y = 0; y < hz; y += 1) {
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x;
@@ -354,9 +415,13 @@ export class Pond {
         const dyB = y * 2 + 1.5 - this.my * 2;
         const inT = dx * dx + dyT * dyT < R * R;
         const inB = dx * dx + dyB * dyB < R * R;
-        const skyBg = pick(SKY, y / Math.max(1, hz));
+        const dith = bayer8(x, y) - 0.5;
+        const skyBg =
+          SKY[clamp(Math.floor((y / hz) * (SKY.length - 0.6) + dith), 0, 5)]!;
         const dc = Math.sqrt(dx * dx + ((dyT + dyB) / 2) ** 2);
-        const halo = dc < R * 1.6 ? HALO[1]! : dc < R * 2.4 ? HALO[0]! : skyBg;
+        const hv = clamp(1 - (dc - R) / (R * 2.6));
+        const hl = Math.floor(hv * hv * hv * 3.4 + dith * 0.8);
+        const halo = hl > 0 ? HALO[Math.min(2, hl - 1)]! : skyBg;
         const crater = (px: number, py: number) =>
           noise2(px * 0.9, py * 0.9, 21) > 0.62 ? MOON_DARK : MOON;
         if (inT || inB) {
@@ -375,13 +440,14 @@ export class Pond {
         baseBg[i] = halo;
         // Stars: sparse, fewer near the horizon and the moon.
         const s = hash2(x, y, 77);
-        if (s < 0.035 * (1 - y / hz) && dc > R * 3.5) {
+        if (s < 0.04 * (1 - y / hz) && dc > R * 3.5) {
           this.star[i] = 0.2 + hash2(x, y, 78) * 6;
         }
       }
     }
 
-    // Cliff and rock textures (static): fbm strata, lit from the right.
+    // Cliff and rock textures (static): stacked stone courses, dark and
+    // coherent, wet and moonlit along the falls, fading into the night.
     for (let y = 0; y < H; y += 1) {
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x;
@@ -390,14 +456,12 @@ export class Pond {
         const above = y > 0 ? type[i - W]! : T_SKY;
         const right = x < W - 1 ? type[i + 1]! : T_SKY;
         const n = fbm(x * 0.16, y * 0.42, 3, 13);
-        // Moonlight falls off into the cliff's left, shadowed side.
-        const shade =
-          tt === T_CLIFF
-            ? clamp(x / Math.max(1, this.wx1)) * 0.25 - (y / H) * 0.1
-            : 0;
         if (tt === T_CLIFF) {
-          // Stacked stone blocks: bands of rows, staggered joints, a lit
-          // ledge along each band's top and moonlight on the right faces.
+          // Wet rock beside the falls catches the most light.
+          const wet = Math.exp(-(((x - wx0) / Math.max(3, W * 0.04)) ** 2));
+          const depthFade = y > hz ? (y - hz) / Math.max(1, H - hz) : 0;
+          const shade =
+            clamp(x / Math.max(1, wx1)) * 0.18 + wet * 0.25 - depthFade * 0.3;
           const bc = (y + (noise2(x * 0.09, 0.5, 22) - 0.5) * 4) / 2.6;
           const band = Math.floor(bc);
           const brow = bc - band < 0.38 ? 0 : 1;
@@ -406,49 +470,64 @@ export class Pond {
           const bx = Math.floor((x + off) / bw);
           const joint = (x + off) % bw === 0;
           const face = hash2(bx, band, 16);
-          let b = 0.05 + face * 0.3 + n * 0.3 + shade;
-          if (right !== T_CLIFF) b += 0.3;
+          let b = 0.1 + face * 0.2 + n * 0.25 + shade;
+          if (right !== T_CLIFF && right !== T_STREAM) b += 0.3;
           let ch: number;
           if (joint) {
-            const jh = hash2(x, y, 9);
-            ch = jh < 0.4 ? C_BAR : jh < 0.7 ? C_SLASH : code("(");
-            b *= 0.5;
-          } else if (brow === 0 && face > 0.2) {
+            ch = hash2(x, y, 9) < 0.6 ? C_BAR : code("(");
+            b *= 0.6;
+          } else if (brow === 0 && face > 0.25) {
             ch = face > 0.7 ? code("_") : C_DASH;
-            b += 0.18;
+            b += 0.15;
           } else {
-            ch = ROCK_CH.charCodeAt(
-              Math.min(
-                ROCK_CH.length - 1,
-                Math.floor(
-                  clamp(b + (hash2(x, y, 12) - 0.5) * 0.3) * ROCK_CH.length,
-                ),
-              ),
-            );
+            const g = clamp(b + (hash2(x, y, 12) - 0.5) * 0.2);
+            ch = ROCK_CH.charCodeAt(Math.floor(g * (ROCK_CH.length - 0.01)));
           }
           if (above !== T_CLIFF && above !== T_STREAM) {
             ch = hash2(x, y, 4) < 0.5 ? C_COMMA : code('"');
             baseFg[i] = MOSS[hash2(x, y, 6) < 0.5 ? 0 : 1]!;
           } else baseFg[i] = pick(ROCK, clamp(b));
           baseCh[i] = ch;
-          baseBg[i] = CLIFF_BG[face > 0.6 ? 1 : 0]!;
+          const bl = clamp(face * 0.5 + n * 0.6 + wet * 0.5 - depthFade * 0.8);
+          baseBg[i] = CLIFF_BG[bl > 0.75 ? 2 : bl > 0.4 ? 1 : 0]!;
           continue;
         }
         // Pond boulders: a rounded moonlit cap (▄ over the water), then a
-        // dithered body that darkens toward the waterline.
+        // dark body with a lit right flank.
         const left = x > 0 ? type[i - 1]! : T_SKY;
-        const lit =
-          (right !== T_ROCK ? 0.25 : 0) - (left !== T_ROCK ? 0.15 : 0);
+        const lit = (right !== T_ROCK ? 0.3 : 0) - (left !== T_ROCK ? 0.15 : 0);
         if (above !== T_ROCK) {
           baseCh[i] = CH.lower;
-          baseFg[i] = pick(ROCK, 0.6 + lit + n * 0.2);
-          baseBg[i] = WATER_BG[1]!;
+          baseFg[i] = pick(ROCK, 0.55 + lit + n * 0.2);
+          baseBg[i] = WATER_BG[0]!;
         } else {
-          const b = clamp(0.35 + lit + n * 0.3);
-          baseCh[i] = b > 0.6 ? CH.dark : b > 0.35 ? CH.medium : CH.light;
-          baseFg[i] = pick(ROCK, b);
-          baseBg[i] = CLIFF_BG[1]!;
+          // Dark wet mass; only the moon-side flank picks up texture.
+          baseCh[i] = lit > 0 ? CH.medium : hash2(x, y, 6) < 0.3 ? C_DOT : 32;
+          baseFg[i] = lit > 0 ? ROCK[3]! : ROCK[2]!;
+          baseBg[i] = ROCK[n > 0.5 ? 1 : 0]!;
         }
+      }
+    }
+
+    // Pond base: the far shore mirrored in the water (trees and cliff as
+    // dark shapes), the sky's glow below that, deepening toward us.
+    for (let y = pT; y < H; y += 1) {
+      const depth = (y - pT) / Math.max(1, pBot - pT);
+      const src = hz - 1 - (y - pT);
+      for (let x = 0; x < W; x += 1) {
+        const i = y * W + x;
+        if (type[i] !== T_POND) continue;
+        const wob = Math.round((noise2(x * 0.5, y * 1.3, 8) - 0.5) * 2);
+        const sx = clamp(x + wob, 0, W - 1);
+        const st = src >= 0 ? type[src * W + sx]! : T_SKY;
+        if (st === T_TREE || st === T_CLIFF || st === T_STREAM)
+          baseBg[i] = SHADOW_BG;
+        else if (st === T_HILL) baseBg[i] = WATER_BG[3]!;
+        else
+          baseBg[i] = pick(
+            WATER_BG,
+            clamp(depth + (bayer8(x, y) - 0.5) * 0.22),
+          );
       }
     }
 
@@ -877,10 +956,14 @@ export class Pond {
       }
     }
 
-    const glintW = W * 0.045;
+    const glintW = W * 0.04;
     const fallTick = Math.floor(t * 18);
+    const pDepth = Math.max(1, Math.round(H * 0.83) - this.pT);
+    const fog0 = this.hz - 3;
+    let ripples = 0;
     for (let y = 0; y < H; y += 1) {
       const rowT = y / H;
+      const pd = clamp((y - this.pT) / pDepth);
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x;
         const tt = type[i]!;
@@ -909,6 +992,12 @@ export class Pond {
             ch = C_DOT;
             fg = FIREFLY[0]!;
           }
+        } else if (tt === T_HILL) {
+          ch = 32;
+          if (gl > 0.15) {
+            ch = C_DOT;
+            fg = FIREFLY[0]!;
+          }
         } else if (tt === T_POND) {
           // Water: height + slope → fake normal · moon direction.
           const hv = h[i]!;
@@ -919,8 +1008,11 @@ export class Pond {
             (type[i + W] === T_POND ? h[i + W]! : hv) -
             (y > 0 && type[i - W] === T_POND ? h[i - W]! : hv);
           const lit = -sx * 0.55 + sy * 0.9;
-          const band = Math.exp(-(((x - this.mx) / glintW) ** 2));
-          const depth = (y - this.pT) / Math.max(1, this.bankTop[x]! - this.pT);
+          // The moon's path widens toward us.
+          const gw = glintW * (0.55 + pd * 0.9);
+          const band = Math.exp(-(((x - this.mx) / gw) ** 2));
+          const depth = pd;
+          if (hv > 0.4 || hv < -0.4) ripples += 1;
           // Signed shade: crests and slopes facing the moon light up, troughs
           // and slopes facing away fall into the dark water body.
           const sh = hv * 1.6 + lit * 1.1;
@@ -946,7 +1038,17 @@ export class Pond {
             ch = shimmer < band * 0.3 ? C_EQ : C_DASH;
             vv += 0.35 * band + 0.15;
           } else {
-            ch = shimmer < 0.06 ? C_DOT : shimmer > 0.97 ? C_DASH : 32;
+            // Slow swells: faint strokes so open water never goes flat.
+            const sw = noise2(x * 0.11 - t * 0.25, y * 0.85 + t * 0.1, 23);
+            ch =
+              sw > 0.7
+                ? C_TILDE
+                : sw > 0.6
+                  ? C_DASH
+                  : shimmer < 0.06
+                    ? C_DOT
+                    : 32;
+            vv -= sw > 0.6 ? 0.05 : 0;
           }
           // Foam where waves slap the rocks and shore.
           if (Math.abs(hv) > 0.45 && this.nearSolid(i)) {
@@ -954,7 +1056,10 @@ export class Pond {
             vv += 0.25;
           }
           fg = pick(WATER, vv);
-          bg = pick(WATER_BG, depth);
+          // Broken moonlight on the water: brighter cells along the path.
+          const streak = noise2(x * 0.45 - t * 0.4, y * 1.9 + t * 0.9, 19);
+          const rs = band * (streak * 1.5 - 0.25 + sh * 0.35);
+          if (rs > 0.45) bg = REFL_BG[rs > 0.95 ? 2 : rs > 0.7 ? 1 : 0]!;
         } else if (tt === T_LAND) {
           const d = this.landDepth[i]!;
           const near = y > this.pT;
@@ -996,16 +1101,29 @@ export class Pond {
           const s = hash2(x - Math.floor(t * 8), y, 33);
           ch = s < 0.4 ? C_TILDE : s < 0.7 ? C_DASH : C_APPROX;
           fg = FALL[s < 0.15 ? 2 : s < 0.6 ? 1 : 0]!;
-          bg = FALL_BG;
+          bg = FALL_BG[0]!;
         } else if (tt === T_TREE || tt === T_CLIFF || tt === T_ROCK) {
           if (gl > 0.35 && tt !== T_CLIFF)
             fg = tt === T_TREE ? TREE[2]! : ROCK[4]!;
+        }
+        // Low fog drifting along the far bank.
+        if (y >= fog0 && y < this.pT && tt !== T_CLIFF && tt !== T_MOON) {
+          const f =
+            fbm(x * 0.09 - t * 0.3, y * 0.9, 2, 27) + (y - fog0) * 0.06 - 0.6;
+          if (f > 0.04 + (bayer8(x, y) - 0.5) * 0.1) {
+            bg = FOG[f > 0.13 ? 1 : 0]!;
+            if (ch === 32 && f > 0.25 && hash2(x, y, 28) < 0.3) {
+              ch = C_TILDE;
+              fg = CLOUD[1]!;
+            }
+          }
         }
         oc[i] = ch;
         of[i] = fg;
         ob[i] = bg;
       }
     }
+    this.ripples = ripples;
 
     this.drawFalls(fallTick);
     this.drawReeds();
@@ -1015,6 +1133,9 @@ export class Pond {
     this.drawKnight();
 
     for (let i = 0; i < W * H; i += 1) grid.setCode(i, oc[i]!, of[i]!, ob[i]!);
+    let lit = 0;
+    for (let f = 0; f < N_FLY; f += 1) if (this.flyBright(f) > 0.5) lit += 1;
+    hud(grid, hudRow(H), `ripples ${this.ripples}  fireflies ${lit}`, ROCK[4]!);
   }
 
   nearSolid(i: number): boolean {
@@ -1076,7 +1197,7 @@ export class Pond {
         }
         this.oc[i] = ch;
         this.of[i] = pick(FALL, v);
-        this.ob[i] = FALL_BG;
+        this.ob[i] = FALL_BG[s > 0.55 && !edge ? 1 : 0]!;
       }
     }
     // Churning white water where the sheet plunges into the pool.
@@ -1205,10 +1326,10 @@ export class Pond {
     const inWater = this.type[fy * W + x] === T_POND;
     // legs
     if (inWater) put(x, fy, C_APPROX, FALL[2]!);
-    else put(x, fy, walking && frame ? code("Λ") : code("л"), KNIGHT_SH);
+    else put(x, fy, walking && frame ? code("Λ") : code("л"), ROCK[4]!);
     // body, shield behind, sword in front
     put(x, fy - 1, code("Ħ"), KNIGHT);
-    put(x - d, fy - 1, d > 0 ? code("[") : code("]"), KNIGHT_SH);
+    put(x - d, fy - 1, d > 0 ? code("[") : code("]"), ROCK[4]!);
     put(x + d, fy - 1, d > 0 ? C_SLASH : C_BSLASH, KNIGHT);
     // helmet with plume streaming behind
     put(x, fy - 2, code("ô"), KNIGHT);
@@ -1220,7 +1341,7 @@ export class Pond {
       x + d * 2,
       fy - 2,
       glint ? C_STAR : d > 0 ? C_QUOTE : code("`"),
-      glint ? GLINT : KNIGHT_SH,
+      glint ? FALL[3]! : ROCK[4]!,
     );
   }
 }

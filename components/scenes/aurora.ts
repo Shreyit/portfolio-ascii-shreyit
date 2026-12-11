@@ -11,6 +11,8 @@ import {
   clamp,
   fbm,
   hash2,
+  hud,
+  hudRow,
   mixHex,
   noise2,
   rng,
@@ -20,46 +22,46 @@ import type { SceneDef, SceneParams } from "./types";
 
 // ---------------------------------------------------------------- palette
 const pal = new SceneColors();
+// Zenith to horizon: near-black indigo lifting to a hazy blue at the peaks.
 const SKY = pal.ramp(
-  ["#03051a", "#070b26", "#0d1434", "#141e40", "#1a2848"],
-  10,
+  ["#02030e", "#060a22", "#0c1534", "#16244a", "#22355e"],
+  8,
 );
-const AUR_HUES = ["#3dffa0", "#2ee6cf", "#8c6cff", "#e05cf0"];
+// Aurora glow, [hue band][intensity]: a pale-green lower hem, green
+// curtains, teal shoulders and violet/magenta tops, each blended from the
+// night sky so the faint end reads as glow and the bright end as light.
+const AUR_HUES = ["#8dffc4", "#33e695", "#27c2c8", "#8a5cff"];
+const AUR_LV = [0.1, 0.18, 0.28, 0.4, 0.55, 0.72];
 const AUR: number[] = [];
 for (const h of AUR_HUES) {
-  AUR.push(pal.add(mixHex("#0c2236", h, 0.4)));
-  AUR.push(pal.add(mixHex("#0c2236", h, 0.62)));
-  AUR.push(pal.add(mixHex("#0c2236", h, 0.85)));
-  AUR.push(pal.add(mixHex(h, "#f0fff8", 0.3)));
+  for (const t of AUR_LV) AUR.push(pal.add(mixHex("#081232", h, t)));
 }
-// Faint aurora glow on the sky: [zone(2)][hue green/violet][level 2].
-const GLOW: number[] = [];
-for (const base of ["#0a1030", "#17244c"]) {
-  for (const h of ["#2ee6a8", "#9a5cff"]) {
-    GLOW.push(pal.add(mixHex(base, h, 0.07)));
-    GLOW.push(pal.add(mixHex(base, h, 0.15)));
-  }
-}
-const MT_BG = pal.add("#1e2a4c");
-const MT_SNOW = pal.add("#3c4b7a");
-const MT_FG = pal.add("#5d6d9c");
-const RG_BG = pal.add("#2b3960");
-const RG_HI = pal.add("#43537e");
-const RG_FG = pal.add("#62739e");
-const PM_BG = pal.add("#0a171c");
-const PM_FG = pal.add("#24463f");
-const PN_BG = pal.add("#0a1e17");
-const PN_FG = pal.add("#22503a");
-const PN_EDGE = pal.add("#2f6c4c");
-const PSNOW1 = pal.add("#9fb6c9");
-const PSNOW2 = pal.add("#d4e1ef");
+const AUR_TOP = pal.add("#c46cf0"); // magenta fringe at the very top
+const AUR_HOT = pal.add("#e6fff0"); // the bright folded hem
+const MT_SH = pal.add("#151d3a");
+const MT_BG = pal.add("#1f2b50");
+const MT_LIT = pal.add("#2f3f6c");
+const MT_SNOW = pal.add("#4f6496");
+const MT_FG = pal.add("#7488bb");
+const FOG = pal.add("#28385f");
+const RG_BG = pal.add("#1a2547");
+const RG_HI = pal.add("#2d3d66");
+const RG_FG = MT_LIT;
+const PM_BG = pal.add("#0b1922");
+const PM_FG = pal.add("#22443f");
+const PN_BG = pal.add("#081a14");
+const PN_FG = pal.add("#1f4a36");
+const PN_EDGE = pal.add("#2e6a4c");
+const PSNOW1 = pal.add("#8ea6c4");
+const PSNOW2 = pal.add("#cfdcee");
 const TRUNK = pal.add("#3d2b1f");
-// Snow, dark (shadowed) to bright (lit surface).
+// Snow, deep shadow to the moonlit crust.
 const SNOW = pal.ramp(
-  ["#34405f", "#52648b", "#7d90b6", "#a9bbd9", "#d2def0", "#eef4fc"],
+  ["#141c38", "#24305a", "#3c4c7e", "#6175a6", "#8fa3cc", "#bccbe6", "#e6eefb"],
   7,
 );
-const WARM = [pal.add("#a8927e"), pal.add("#cfae88"), pal.add("#ecc898")];
+const SNOW_GLOW = pal.add("#5f9c9c"); // crust catching the aurora
+const WARM = [pal.add("#8a6e66"), pal.add("#c39a74"), pal.add("#f0c890")];
 const ROOF_BG = pal.add("#2a1d1a");
 const ROOF_FG = pal.add("#5c402f");
 const LOG_BG = pal.add("#3a2417");
@@ -69,9 +71,10 @@ const WIN = [pal.add("#d9822b"), pal.add("#f4a640"), pal.add("#ffd27a")];
 const DOOR = pal.add("#1c120c");
 const STONE_BG = pal.add("#3b3d4a");
 const STONE_FG = pal.add("#70728a");
-const SMOKE = pal.ramp(["#2c3350", "#4a5274", "#727a9a", "#a4aac4"], 4);
-const FLAKE = [pal.add("#5e6c98"), pal.add("#aebbd8"), SNOW[6]!];
-const STAR = [pal.add("#4c5682"), pal.add("#9aa6cf"), SNOW[6]!];
+const SMOKE = pal.ramp(["#343c5c", "#646c8e", "#a4aac4"], 3);
+const FLAKE = [pal.add("#46527c"), pal.add("#8b9ac0"), SNOW[6]!];
+const STAR = [pal.add("#3c4670"), FLAKE[1]!, SNOW[6]!];
+const HUD = pal.add("#56648e");
 
 // ------------------------------------------------------------------ layers
 const L_SKY = 0;
@@ -129,6 +132,7 @@ export class Sim {
   // aurora per-column scratch (3 ribbons)
   aBase: Float32Array;
   aAmp: Float32Array;
+  aGlow: Float32Array;
   // flakes / clumps
   fx = new Float32Array(MAXF);
   fy = new Float32Array(MAXF);
@@ -178,6 +182,7 @@ export class Sim {
     this.sDraw = new Float32Array(W);
     this.aBase = new Float32Array(W * 3);
     this.aAmp = new Float32Array(W * 3);
+    this.aGlow = new Float32Array(W);
     this.ledges = this.build();
     // initial snowpack and some fresh snow on the branches
     for (let x = 0; x < W; x += 1) {
@@ -254,7 +259,7 @@ export class Sim {
             ? L_MTN
             : L_SKY;
     const skyAt = (y: number) =>
-      SKY[Math.min(9, Math.floor(clamp(y / (H * 0.56)) * 9.99))]!;
+      SKY[Math.min(7, Math.floor(clamp(y / (H * 0.6)) ** 1.3 * 7.99))]!;
     const pxBg = (l: number, x: number, y: number) =>
       l === L_SKY
         ? skyAt(y)
@@ -278,26 +283,37 @@ export class Sim {
           if (lb === L_RIDGE) fg = RG_HI;
           if (lb === L_MTN) fg = MT_SNOW;
         } else if (lt === L_MTN) {
-          // moonless snow faces: flanks facing left catch the aurora
-          // light, right flanks fall into shadow; couloir streaks follow
-          // the fall line
+          // snow faces lit from the aurora on the left, shadowed on the
+          // right; couloir streaks follow the fall line; valley fog pools
+          // at the foot of the range
           const dm =
             this.mtn[Math.min(W - 1, x + 2)]! - this.mtn[Math.max(0, x - 2)]!;
           const depth = (2 * y - this.mtn[x]!) / (PH * 0.14);
+          const fog = (2 * y - this.ridge[x]! + 7) / 7;
           const f =
             fbm(x * 0.11, y * 0.35, 3, 31) -
             dm * 0.12 +
-            0.2 * (1 - clamp(depth));
+            0.22 * (1 - clamp(depth));
           const h = hash2(x, y, 33);
-          if (f > 0.62) {
-            bg = MT_SNOW;
-            if (h < 0.35) {
-              ch = dm < -0.3 ? C("/") : dm > 0.3 ? C("\\") : C("'");
-              fg = MT_FG;
+          const lit = dm < -0.15;
+          if (fog > 0.35 + h * 0.4) {
+            bg = FOG;
+            if (h < 0.25) {
+              ch = C("~");
+              fg = MT_LIT;
             }
-          } else if (h < 0.3) {
-            ch = dm < -0.3 ? C("/") : dm > 0.3 ? C("\\") : C(".");
-            fg = f > 0.5 ? MT_FG : MT_SNOW;
+          } else if (f > 0.6) {
+            bg = lit ? MT_SNOW : MT_LIT;
+            if (h < 0.4) {
+              ch = dm < -0.3 ? C("/") : dm > 0.3 ? C("\\") : C("'");
+              fg = lit ? MT_FG : MT_SNOW;
+            }
+          } else {
+            bg = lit ? MT_BG : MT_SH;
+            if (h < 0.3) {
+              ch = dm < -0.3 ? C("/") : dm > 0.3 ? C("\\") : C(".");
+              fg = f > 0.5 ? MT_SNOW : MT_LIT;
+            }
           }
         } else if (lt === L_RIDGE) {
           const near = 2 * y - this.ridge[x]! < 3;
@@ -857,8 +873,8 @@ export class Sim {
 
     // aurora ribbons: per-column base height and brightness (with rays)
     for (let k = 0; k < 3; k += 1) {
-      const y0 = H * (k === 0 ? 0.33 : k === 1 ? 0.22 : 0.4);
-      const amp = H * (k === 0 ? 0.06 : k === 1 ? 0.05 : 0.035);
+      const y0 = H * (k === 0 ? 0.42 : k === 1 ? 0.32 : 0.47);
+      const amp = H * (k === 0 ? 0.07 : k === 1 ? 0.055 : 0.04);
       const fx = (6.283 * (k === 0 ? 1.2 : k === 1 ? 2.1 : 0.8)) / W;
       const w = k === 1 ? -0.13 : 0.1 + k * 0.03;
       const dir = k === 1 ? -1 : 1;
@@ -881,16 +897,18 @@ export class Sim {
           noise2(x * 0.035 - at * 0.07 * dir, k * 13.1, 6),
         );
         const ray =
-          (0.15 +
-            1.1 * noise2(x * 0.5 + at * 0.9 * dir, at * 1.4 + k * 31, 7) ** 2) *
-          (0.5 + 0.9 * noise2(x * 1.9, at * 3.2 + k * 3, 8) ** 2);
-        this.aAmp[k * W + x] = gain * curtain * fold * ray * aur;
+          (0.3 +
+            1.1 * noise2(x * 0.2 + at * 0.6 * dir, at * 1.1 + k * 31, 7) ** 2) *
+          (0.65 + 0.7 * noise2(x * 0.55, at * 2.2 + k * 3, 8) ** 2);
+        const amp = gain * curtain * fold * ray * aur;
+        this.aAmp[k * W + x] = amp;
+        if (k === 0) this.aGlow[x] = amp;
+        else this.aGlow[x] = this.aGlow[x]! + amp;
       }
     }
 
     // background + sky
     for (let y = 0; y < H; y += 1) {
-      const zone = y < H * 0.24 ? 0 : 1;
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x;
         const l = this.layer[i]!;
@@ -904,29 +922,41 @@ export class Sim {
             const a = this.aAmp[k * W + x]!;
             if (a < 0.01) continue;
             const d = this.aBase[k * W + x]! - y; // rows above the lower edge
-            const Hk = H * (k === 1 ? 0.17 : k === 0 ? 0.24 : 0.2);
+            const Hk = H * (k === 1 ? 0.19 : k === 0 ? 0.26 : 0.2);
             const c =
-              d >= 0 ? a * Math.exp((-d / Hk) * 2.3) : a * Math.exp(d * 1.4);
+              d >= 0 ? a * Math.exp((-d / Hk) * 2.1) : a * Math.exp(d * 1.2);
             v += c;
-            hue += c * clamp(d / (Hk * 1.05));
+            hue += c * clamp(d / (Hk * 1.1));
           }
-          if (v > 0.085) {
+          const e = clamp((v - 0.04) * 1.7);
+          const lvf = e * 6.5;
+          if (lvf > 0.35 + bayer8(x, y) * 0.9) {
+            // glow in the background, fine vertical rays as letters; the
+            // faint edge is dithered into the sky so the curtain feathers
             const hh = hue / v;
-            const band = Math.min(3, Math.floor(hh * 4));
-            const lvl = v < 0.18 ? 0 : v < 0.32 ? 1 : v < 0.52 ? 2 : 3;
-            ch =
-              v < 0.14
-                ? C(".")
-                : v < 0.21
-                  ? C("'")
-                  : v < 0.32
-                    ? C(":")
-                    : v < 0.5
-                      ? C("!")
-                      : C("|");
-            fg = AUR[band * 4 + lvl]!;
-            if (v > 0.16) {
-              bg = GLOW[zone * 4 + (hh < 0.5 ? 0 : 2) + (v > 0.42 ? 1 : 0)]!;
+            const band = hh < 0.1 ? 0 : hh < 0.52 ? 1 : hh < 0.78 ? 2 : 3;
+            const lv = Math.min(5, Math.floor(lvf));
+            bg = AUR[band * 6 + Math.max(0, lv - 1)]!;
+            const ray =
+              noise2(x * 0.85 + at * 0.6, y * 0.09 - at * 0.2, 11) +
+              (e - 0.45) * 0.6;
+            if (ray > 0.4) {
+              ch =
+                ray > 0.8
+                  ? C("|")
+                  : ray > 0.64
+                    ? C("!")
+                    : ray > 0.52
+                      ? C(":")
+                      : C("'");
+              fg =
+                lv >= 4 && hh < 0.2
+                  ? AUR_HOT
+                  : hh > 0.9 && lv >= 1
+                    ? AUR_TOP
+                    : AUR[band * 6 + Math.min(5, lv + 1)]!;
+            } else {
+              ch = 32;
             }
           } else {
             const hs = hash2(x, y, 5);
@@ -992,43 +1022,38 @@ export class Sim {
           continue;
         }
         const depth = (2 * y + 1 - S) / 2; // rows below the surface
-        const und = noise2(x * 0.08, y * 0.25, 73) - 0.5;
-        // tone: lit crust at the top, cooler and darker deeper down
+        const und = noise2(x * 0.05, y * 0.12, 73) - 0.5;
+        // tone: moonlit crust at the top, sinking into blue shadow below,
+        // blended between neighbouring tones with shade glyphs
         const L = clamp(
-          5.4 -
-            Math.min(depth, 6) * 0.3 +
-            und * 0.25 +
-            (lit - 0.5) * 0.6 -
-            this.shade[i]!,
-          2,
+          5.3 -
+            Math.min(depth, 9) * 0.42 +
+            und * 0.35 +
+            (lit - 0.5) * 0.7 -
+            this.shade[i]! * 1.2,
+          0,
           5.99,
         );
         const base = Math.floor(L);
-        const fr = L - base + (bayer8(x, y) - 0.5) * 0.3;
+        const fr = L - base + (bayer8(x, y) - 0.5) * 0.18;
         let bg = SNOW[base]!;
         let fg = SNOW[base + 1]!;
-        if (wm > 0.2 && depth < 4) {
-          bg = WARM[wm > 0.6 ? 1 : 0]!;
-          fg = WARM[2]!;
+        if (wm > 0.15 && depth < 5) {
+          bg = WARM[wm > 0.55 ? 1 : 0]!;
+          fg = WARM[wm > 0.55 ? 2 : 1]!;
         }
         const h = hash2(x, y, 81);
-        let ch = 32;
-        if (h < 0.012 && noise2(t * 2 + h * 900, x, 83) > 0.6) {
+        let ch = fr < 0.3 ? 32 : fr < 0.62 ? CH.light : CH.medium;
+        if (ch === 32 && h < 0.16) {
+          ch = h < 0.05 ? C("'") : h < 0.1 ? C(".") : C("`");
+        }
+        if (depth < 1.5 && wm < 0.15 && this.aGlow[x]! > 0.4 && h < 0.5) {
+          ch = C("~"); // the crust picks up the aurora
+          fg = SNOW_GLOW;
+        }
+        if (h > 0.985 && noise2(t * 2 + h * 900, x, 83) > 0.62) {
           ch = C("*"); // glint
           fg = SNOW[6]!;
-        } else if (fr > 0.78 && h < 0.4) {
-          ch = C(":");
-        } else if (fr > 0.55 && h < 0.45) {
-          ch = h < 0.25 ? C(".") : C("'");
-        } else if (h < 0.06) {
-          ch = C(",");
-          fg = SNOW[base - 1]!;
-        } else {
-          const r2 = noise2(x * 0.12 + y * 0.9, y * 0.7, 85);
-          if (r2 > 0.6 && r2 < 0.64) {
-            ch = C("~"); // wind ripples
-            fg = SNOW[base - 1]!;
-          }
         }
         fc[i] = ch;
         ff[i] = fg;
@@ -1068,7 +1093,7 @@ export class Sim {
       const l = this.layer[i]!;
       if (l === L_CABIN && i >= (this.chimY + 1) * W) continue;
       fc[i] = d < 0.3 ? C(".") : d < 0.6 ? C(":") : d < 1 ? C(";") : C("~");
-      ff[i] = SMOKE[Math.min(3, Math.floor(d * 3))]!;
+      ff[i] = SMOKE[Math.min(2, Math.floor(d * 2.2))]!;
     }
 
     // flakes and flung clumps, nearest wins per cell
@@ -1086,12 +1111,12 @@ export class Sim {
       if (this.fk[k] === 1) {
         fc[i] = this.fm[k]! > 0.2 ? C("o") : C("*");
         ff[i] = SNOW[6]!;
-      } else if (z < 0.3) {
+      } else if (z < 0.35) {
         fc[i] = C(".");
         ff[i] = FLAKE[0]!;
-      } else if (z < 0.7) {
-        fc[i] = z < 0.5 ? C("·") : C("+");
-        ff[i] = FLAKE[1]!;
+      } else if (z < 0.82) {
+        fc[i] = z < 0.6 ? C("·") : C("+");
+        ff[i] = FLAKE[z < 0.6 ? 0 : 1]!;
       } else {
         fc[i] = C("*");
         ff[i] = FLAKE[2]!;
@@ -1099,6 +1124,16 @@ export class Sim {
     }
 
     for (let i = 0; i < N; i += 1) grid.setCode(i, fc[i]!, ff[i]!, fb[i]!);
+    const kp = Math.round(2 + aur * 3);
+    const temp = -12 - Math.round(Math.abs(clamp(p.wind ?? 0.8, -3, 3)) * 4);
+    hud(
+      grid,
+      hudRow(H),
+      W >= 100
+        ? `kp ${kp}  ${temp}°C  flakes ${this.nf}`
+        : `kp ${kp}  flakes ${this.nf}`,
+      HUD,
+    );
   }
 }
 
