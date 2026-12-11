@@ -495,15 +495,8 @@ body {
 
 .sql {
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-4);
   grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 64rem) {
-  .sql {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
 }
 
 .sql-label {
@@ -512,10 +505,37 @@ body {
   font-size: var(--text-xs);
 }
 
-.sql-tables {
+/* Schema and example queries: two compact chip rows, labels in a gutter. */
+.sql-picker {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+}
+
+.sql-picker .sql-picker-label {
+  margin: 0;
+}
+
+.sql-presets + .sql-picker-label {
+  margin-top: var(--space-2);
+}
+
+@media (min-width: 48rem) {
+  .sql-picker {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .sql-presets + .sql-picker-label {
+    margin-top: 0;
+  }
+}
+
+.sql-tables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -525,16 +545,28 @@ body {
   content: none;
 }
 
+/* Narrow screens: the schema chips become one swipeable row. */
+@media (max-width: 40rem) {
+  .sql-tables {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    padding-bottom: var(--space-1);
+    scrollbar-width: thin;
+  }
+
+  .sql-table-item {
+    flex: none;
+    scroll-snap-align: start;
+  }
+}
+
 .sql-card {
-  /* Contains its visually-hidden label, which would otherwise escape a
-     scroll container and widen the page. */
-  position: relative;
-  display: grid;
-  align-content: start;
+  display: inline-flex;
+  align-items: baseline;
   gap: var(--space-2);
-  width: 100%;
-  height: 100%;
-  padding: var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -554,22 +586,54 @@ body {
   cursor: default;
 }
 
-.sql-card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px dashed var(--border);
-}
-
 .sql-card-name {
   color: var(--fg);
   font-weight: 600;
 }
 
+.sql-card-rows {
+  font-size: 0.9em;
+}
+
+/* Column peek: positioned against the whole picker (the chip itself is
+   static), so it spans the row and never overflows the viewport edge. */
+.sql-card-peek {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    visibility 0s linear var(--duration-fast);
+}
+
+.sql-card:hover .sql-card-peek,
+.sql-card:focus-visible .sql-card-peek {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
 .sql-card-cols {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 18rem));
+  gap: 2px var(--space-4);
 }
 
 .sql-col {
@@ -579,6 +643,7 @@ body {
 }
 
 .sql-col-name {
+  color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -592,8 +657,14 @@ body {
 }
 
 .sql-card-desc {
-  color: var(--muted);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px dashed var(--border);
   font-style: italic;
+}
+
+.sql-card-desc .sql-card-name {
+  color: var(--accent);
+  font-style: normal;
 }
 
 .sql-card[data-related="true"] {
@@ -606,28 +677,10 @@ body {
 .sql-card:focus-visible {
   border-color: var(--accent);
   color: var(--fg);
-  transform: translateY(-1px);
 }
 
-.sql-card[data-active="true"] .sql-card-name {
+.sql-card[data-active="true"] > .sql-card-name {
   color: var(--accent);
-}
-
-/* Narrow screens: the schema becomes a swipeable row of cards. */
-@media (max-width: 40rem) {
-  .sql-tables {
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: minmax(13rem, 80%);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--space-2);
-  }
-
-  .sql-table-item {
-    scroll-snap-align: start;
-  }
 }
 
 .sql-console {
@@ -671,6 +724,7 @@ button:disabled {
 
 .sql-editor-wrap {
   position: relative;
+  display: grid;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -688,21 +742,27 @@ button:disabled {
   left: var(--space-3);
   color: var(--accent);
   font-size: var(--text-sm);
+  line-height: 1.5;
   pointer-events: none;
 }
 
+/* Grows with the query between three lines and a scrolling cap; `rows`
+   is the fallback where field-sizing is unsupported. */
 .sql-editor {
   display: block;
   width: 100%;
+  min-height: calc(3lh + 2 * var(--space-3));
+  max-height: 18rem;
   padding: var(--space-3) var(--space-3) var(--space-3) 9ch;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: transparent;
   color: var(--fg);
   font: inherit;
   font-size: var(--text-sm);
   line-height: 1.5;
-  resize: vertical;
+  field-sizing: content;
+  resize: none;
   tab-size: 2;
 }
 
@@ -710,11 +770,19 @@ button:disabled {
   outline: none;
 }
 
+/* Run / reset / status sit on the editor's bottom edge, inside its frame. */
 .sql-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px dashed var(--border);
+}
+
+.sql-actions .sql-status {
+  margin-left: auto;
+  text-align: right;
 }
 
 .sql-run {
@@ -795,7 +863,7 @@ button:disabled {
 }
 
 .sql-result {
-  max-height: 24rem;
+  max-height: 26rem;
   overflow: auto;
   overscroll-behavior: auto;
   border: 1px solid var(--border);
@@ -804,10 +872,20 @@ button:disabled {
   animation: sql-reveal var(--duration-base) var(--ease-out);
 }
 
+/* Wide results scroll sideways inside the box instead of crushing columns. */
 .sql-result table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: var(--text-xs);
+}
+
+.sql-result td {
+  max-width: 48ch;
+}
+
+.sql-result th {
+  white-space: nowrap;
 }
 
 .sql-result th,
