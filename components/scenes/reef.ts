@@ -26,16 +26,16 @@ const pal = new SceneColors();
 /** Water body, deep navy → teal → aqua (used as cell background). */
 const WATER = pal.ramp(
   ["#02060f", "#051325", "#08243c", "#0c3a54", "#125a6c", "#21808c", "#3fa6a8"],
-  18,
+  14,
 );
 /** Suspended specks and ray dust, dim → bright. */
-const DUST = pal.ramp(["#1d4a60", "#3f8a98", "#7cc6c6", "#c4efe6"], 6);
+const DUST = pal.ramp(["#1d4a60", "#3f8a98", "#7cc6c6", "#c4efe6"], 5);
 /** Surface band, underside of the waves. */
 const SURF = pal.ramp(["#1f6f80", "#3fa5ad", "#7fd6d0", "#d8fff4"], 5);
 const SAND_BG = pal.ramp(["#3a3226", "#261f18", "#16120e"], 3);
 const SAND = pal.ramp(
   ["#5e5140", "#8b7a5e", "#c2ad86", "#ecdcb2", "#fff6da"],
-  6,
+  5,
 );
 const ROCK_BG = pal.add("#0b1418");
 const ROCK = pal.ramp(["#1a2a30", "#2b4446", "#476556", "#7c9a78"], 4);
@@ -43,7 +43,7 @@ const CORAL_PINK = pal.ramp(["#8a3150", "#d9587e", "#ff9ab4"], 3);
 const CORAL_ORANGE = pal.ramp(["#8f3d1e", "#e2733a", "#ffb070"], 3);
 const KELP = pal.ramp(
   ["#1b2e14", "#2f4a1a", "#4c6a22", "#6f8a2c", "#9aae3e", "#c4cf62"],
-  7,
+  6,
 );
 const FISH = [
   pal.ramp(["#8a4a1c", "#f08a2c", "#ffc078"], 3), // orange
@@ -57,15 +57,103 @@ const JELLY = pal.ramp(
 const CORAL_VIOLET = [JELLY[1]!, JELLY[2]!, JELLY[3]!] as const;
 const HUD = DUST[1]!;
 const BUBBLE = pal.ramp(["#5aa8b8", "#a6e6ec", "#f0ffff"], 3);
+const WHITE = pal.add("#f4f2ea");
+const INK = pal.add("#0c0e14");
+/** Blue parrotfish: deep blue body, turquoise fins. */
+const PARROT = pal.ramp(["#1d4f8a", "#2f9fd8", "#8ae6ee"], 3);
+/** Sea turtle: olive-brown shell plates, pale green skin. */
+const SHELL = pal.ramp(["#2e2612", "#5a4a20", "#8a7436", "#c0a65a"], 4);
+const SKIN = pal.ramp(["#55704a", "#9ab886"], 2);
 
 // ------------------------------------------------------------------ glyphs
 const C = (s: string) => s.charCodeAt(0);
 const SP = 32;
-const FISH_R = [">", "<", ">"].map(C); // ><>  (tail … head)
-const FISH_L = ["<", ">", "<"].map(C); // <><
-const TANG_R = ["(", "°", ">"].map(C);
-const TANG_L = ["<", "°", ")"].map(C);
 const STEP = 1 / 60;
+
+/*
+ * Pixel sprites, facing right, two frames each (tail or legs). Every pixel
+ * is half a cell (cells are 0.6 × 1.2 em, so pixels are square); a key
+ * picks the colour: o orange, y yellow, s silver, n sardine back, b/t
+ * parrotfish body/fins, p pink, w white, k ink, S/h shell dark/light,
+ * g/G skin light/dark, r/R crab, f fin; '.' is see-through.
+ */
+type Sprite = readonly string[];
+const SARDINE: readonly Sprite[] = [
+  ["n.nnn", ".ssss"],
+  [".nnnn", "s.sss"],
+];
+const CLOWN: readonly Sprite[] = [
+  ["o..okk..", "oowoowko", ".owoowoo", "...o.o.."],
+  ["...okk..", ".owoowko", "oowoowoo", "o..o.o.."],
+];
+const TANG: readonly Sprite[] = [
+  ["...yy...", "y.yyyy..", "yyyyyyk.", "ywyyyyyy", "..yyyy..", "...yy..."],
+  ["...yy...", "..yyyy..", "y.yyyyk.", "ywyyyyyy", "y.yyyy..", "...yy..."],
+];
+const PARROTFISH: readonly Sprite[] = [
+  [
+    "....bbbb....",
+    "t..bbbbbbb..",
+    "ttbpbbbbbbkb",
+    "ttbbpbbbpbbw",
+    "t..bbbbbbb..",
+    ".....bb.....",
+  ],
+  [
+    "....bbbb....",
+    "...bbbbbbb..",
+    "ttbpbbbbbbkb",
+    "ttbbpbbbpbbw",
+    "tt.bbbbbbb..",
+    ".....bb.....",
+  ],
+];
+const SPECIES = [SARDINE, TANG, CLOWN, PARROTFISH] as const;
+const TURTLE_BODY: Sprite = [
+  "......SSSSSS........",
+  "....SShSShSSSS......",
+  "..SShSSShSSShSSS.gk.",
+  ".SSSSSSSSSSSSSSSSggg",
+  "G.gggggggggggggg.gg.",
+];
+const TURTLE_FLIP: readonly Sprite[] = [
+  ["GG.......GGGGG......", ".........GGGGGG.....", "..........GGG......."],
+  ["G..........GGGGGG...", "............GGGGGG..", "...................."],
+];
+const CRAB: readonly Sprite[] = [
+  ["RR.k..k.RR", ".R.rrrr.R.", "..rrrrrr..", ".r.r..r.r."],
+  ["R..k..k..R", ".R.rrrr.R.", "..rrrrrr..", "r.r....r.r"],
+];
+const SEAHORSE: readonly Sprite[] = [
+  [
+    ".oo...",
+    "oookoo",
+    ".oo...",
+    ".ooo..",
+    "f.ooo.",
+    "ffoooo",
+    "f.ooo.",
+    "..oo..",
+    "..o...",
+    ".o..o.",
+    ".ooo..",
+  ],
+  [
+    ".oo...",
+    "oookoo",
+    ".oo...",
+    ".ooo..",
+    ".fooo.",
+    "f.oooo",
+    ".fooo.",
+    "..oo..",
+    "..o...",
+    ".o..o.",
+    ".ooo..",
+  ],
+];
+// braille dot bits for (row, column) in a cell's 4×2 dot grid
+const BRAILLE_BIT = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
 
 interface Params {
   current: number;
@@ -84,9 +172,16 @@ const MAX_BUBBLES = 220;
 const KELP_SEG = 2; // rest length of one kelp segment, px (= one row)
 const TENT = 5; // jellyfish tentacles
 const TENT_N = 11; // nodes per tentacle
-/** Fish swim in four schools; each school is one species. */
+/** Fish swim in four schools, one species each: sardines (the big
+ *  shimmering school), yellow tangs, clownfish by their anemone and a few
+ *  slow blue parrotfish low over the coral. */
 const SCHOOLS = 4;
-const SCHOOL_SPECIES = [0, 1, 2, 0] as const;
+/** Share of the fish in each school. */
+const SCHOOL_SHARE = [0.5, 0.2, 0.15, 0.15] as const;
+/** Separation radius and top speed per species. */
+const SEP_X = [8, 10, 10, 14] as const;
+const SEP_Y = [4.2, 7.5, 5.5, 8] as const;
+const SPEED = [1, 0.85, 0.7, 0.6] as const;
 
 export class Reef {
   readonly cols: number;
@@ -116,6 +211,17 @@ export class Reef {
   private fg: Uint8Array;
   private bg: Uint8Array;
   private lightMap: Float32Array; // 0..1 brightness of water per cell
+  // half-block pixel compositing: per-cell top/bottom colour this frame
+  private stamp = 0;
+  private pst: Uint32Array;
+  private ptop: Uint8Array;
+  private pbot: Uint8Array;
+  private pbg: Uint8Array;
+  // braille compositing for the jellyfish
+  private dBits: Uint8Array;
+  private dLvl: Float32Array;
+  private dCells: Int32Array;
+  private nD = 0;
 
   // surface heightfield (1D wave equation)
   private sh: Float32Array;
@@ -132,6 +238,9 @@ export class Reef {
   private fear: Float32Array;
   private fax: Float32Array;
   private fay: Float32Array;
+  private fdir: Int8Array; // facing: 1 right, -1 left (with hysteresis)
+  private fph: Float32Array; // tail-beat phase
+  private home: { x: number; y: number };
 
   // kelp (Verlet chains)
   private nk: number;
@@ -182,6 +291,13 @@ export class Reef {
     this.fg = new Uint8Array(n);
     this.bg = new Uint8Array(n);
     this.lightMap = new Float32Array(n);
+    this.pst = new Uint32Array(n);
+    this.ptop = new Uint8Array(n);
+    this.pbot = new Uint8Array(n);
+    this.pbg = new Uint8Array(n);
+    this.dBits = new Uint8Array(n);
+    this.dLvl = new Float32Array(n);
+    this.dCells = new Int32Array(n);
     this.stCode = new Uint16Array(n);
     this.stFg = new Uint8Array(n);
     this.stBg = new Uint8Array(n);
@@ -194,7 +310,7 @@ export class Reef {
     this.buildTerrain(seed);
 
     // fish: scaled to the stage area
-    const nf = Math.round(clamp((cols * rows) / 90, 40, 70));
+    const nf = Math.round(clamp((cols * rows) / 110, 30, 56));
     this.nf = nf;
     this.fx = new Float32Array(nf);
     this.fy = new Float32Array(nf);
@@ -205,11 +321,19 @@ export class Reef {
     this.fear = new Float32Array(nf);
     this.fax = new Float32Array(nf);
     this.fay = new Float32Array(nf);
+    this.fdir = new Int8Array(nf);
+    this.fph = new Float32Array(nf);
     const midY = this.midDepth();
     for (let i = 0; i < nf; i += 1) {
-      const g = i % SCHOOLS;
-      const sp = SCHOOL_SPECIES[g as 0 | 1 | 2 | 3];
+      let g = 0;
+      let acc = SCHOOL_SHARE[0];
+      while (g < SCHOOLS - 1 && (i + 0.5) / nf > acc) {
+        g += 1;
+        acc += SCHOOL_SHARE[g as 0 | 1 | 2 | 3];
+      }
+      const sp = g;
       this.fgrp[i] = g;
+      this.fph[i] = r() * 2;
       this.fsp[i] = sp;
       const cx = cols * (0.14 + (0.72 * g) / (SCHOOLS - 1));
       this.fx[i] = cx + (r() - 0.5) * cols * 0.16;
@@ -217,6 +341,17 @@ export class Reef {
       const a = (r() - 0.5) * 0.8 + (sp === 1 ? Math.PI : 0);
       this.fvx[i] = Math.cos(a) * 6;
       this.fvy[i] = Math.sin(a) * 3;
+      this.fdir[i] = this.fvx[i]! >= 0 ? 1 : -1;
+    }
+    // the clownfish keep house in the anemone nearest the middle
+    this.home = { x: cols * 0.5, y: this.hpx * 0.7 };
+    let best = 1e9;
+    for (const an of this.anemones) {
+      const d = Math.abs(an.x - cols * 0.55);
+      if (d < best) {
+        best = d;
+        this.home = { x: an.x, y: an.row * 2 - 4 };
+      }
     }
 
     // kelp: a forest of 7–18 stalks anchored to the sand
@@ -552,8 +687,11 @@ export class Reef {
     const minV = 3.5 * p.speed;
     const midY = this.midDepth();
     const R = 11; // perception radius
-    const RS = 3.8; // separation radius
     for (let i = 0; i < nf; i += 1) {
+      // personal space: an ellipse the size of this species' sprite
+      const sp = fgrp[i] as 0 | 1 | 2 | 3;
+      const rsx = SEP_X[sp];
+      const rsy = SEP_Y[sp];
       const xi = fx[i]!;
       const yi = fy[i]!;
       let sx = 0;
@@ -570,11 +708,14 @@ export class Reef {
         const dy = fy[j]! - yi;
         const d2 = dx * dx + dy * dy;
         if (d2 > R * R) continue;
-        const d = Math.sqrt(d2) + 1e-4;
-        if (d < RS) {
-          const s = (RS - d) / RS / d;
-          sx -= dx * s;
-          sy -= dy * s;
+        const ux = (fx[j]! - xi) / rsx;
+        const uy = dy / rsy;
+        const q = ux * ux + uy * uy;
+        if (q < 1) {
+          const d = Math.sqrt(q) + 1e-3;
+          const s = (1 - d) / d;
+          sx -= ux * s * rsx;
+          sy -= uy * s * rsy;
         }
         const w = fgrp[j] === fgrp[i] ? 1 : 0.02; // schools keep apart
         ax += fvx[j]! * w;
@@ -590,8 +731,8 @@ export class Reef {
           (ax / wsum - fvx[i]!) * 2.4 + (cx / wsum / 0.55) * 0.55 * p.cohesion;
         ey += (ay / wsum - fvy[i]!) * 2.4 + (cy / wsum) * 0.55 * p.cohesion;
       }
-      ex += sx * 26;
-      ey += sy * 26;
+      ex += sx * 9;
+      ey += sy * 9;
       // soft walls: steer back before the edges; surface and sand
       const floorPx = this.floorTop[Math.round(clamp(xi, 0, cols - 1))]! * 2;
       if (xi < 4) ex += (4 - xi) * 4;
@@ -605,8 +746,14 @@ export class Reef {
       ey += (gy - yi) * 0.16;
       // each school owns a lane of the reef and drifts within it
       const lane = (g + 0.5) / SCHOOLS;
-      const gx = cols * (lane + 0.1 * Math.sin(this.t * 0.07 + g * 1.7));
-      ex += clamp((gx - xi) * 0.7, -16, 16);
+      if (g === 2) {
+        // clownfish hover over their anemone
+        ex += clamp((this.home.x - xi) * 1.2, -20, 20);
+        ey += (this.home.y - yi) * 0.8;
+      } else {
+        const gx = cols * (lane + 0.1 * Math.sin(this.t * 0.07 + g * 1.7));
+        ex += clamp((gx - xi) * 0.7, -16, 16);
+      }
       // wander, so the school never settles
       ex += (noise2(i * 3.1, this.t * 0.4, 21) - 0.5) * 14;
       ey += (noise2(i * 3.1, this.t * 0.4, 22) - 0.5) * 8;
@@ -630,7 +777,7 @@ export class Reef {
       let vy = fvy[i]! + fay[i]! * dt;
       vy *= 0.985; // fish prefer level swimming
       const fr = fear[i]!;
-      const hi = maxV * (1 + fr * 1.3);
+      const hi = maxV * SPEED[fgrp[i] as 0 | 1 | 2 | 3] * (1 + fr * 1.3);
       const sp = Math.sqrt(vx * vx + vy * vy) + 1e-6;
       const lim = sp > hi ? hi / sp : sp < minV ? minV / sp : 1;
       vx *= lim;
@@ -640,6 +787,12 @@ export class Reef {
       fx[i] = clamp(fx[i]! + vx * dt, 1, cols - 2);
       fy[i] = clamp(fy[i]! + vy * dt, 5, this.hpx - 4);
       fear[i] = Math.max(0, fr - dt * 0.8);
+      // turn only on a clear heading, so sprites don't flicker
+      if (vx > 1.2) this.fdir[i] = 1;
+      else if (vx < -1.2) this.fdir[i] = -1;
+      // the tail beats faster the harder the fish swims
+      this.fph[i] =
+        (this.fph[i]! + dt * (1.5 + 0.35 * Math.sqrt(vx * vx + vy * vy))) % 2;
     }
   }
 
@@ -990,21 +1143,33 @@ export class Reef {
       }
     }
 
+    this.stamp += 1;
     this.drawKelp(1);
+    this.drawManta();
+    this.drawTurtle();
     this.drawFish();
     this.drawJelly();
     this.drawKelp(0);
+    this.drawSeahorse();
+    this.drawCrabs();
     this.drawBubbles();
     this.drawSurface(L);
 
-    for (let i = 0; i < cols * rows; i += 1) {
-      grid.setCode(i, code[i]!, fg[i]!, bg[i]!);
-    }
-    // corner readout: the jellyfish's depth and the size of the school
+    // corner readout: the jellyfish's depth and the size of the school, on
+    // a clear strip of water so kelp and fish never run through the text
     const depthM = Math.round(4 + (this.jy / this.hpx) * 16);
     const text =
       cols >= 48 ? `depth ${depthM}m  fish ${this.nf}` : `${depthM}m`;
-    hud(grid, hudRow(rows), text, HUD);
+    const hr = hudRow(rows);
+    for (let x = Math.max(0, cols - 4 - text.length); x < cols - 1; x += 1) {
+      const i = hr * cols + x;
+      code[i] = SP;
+      bg[i] = pick(WATER, this.lightMap[i]! * 0.7);
+    }
+    for (let i = 0; i < cols * rows; i += 1) {
+      grid.setCode(i, code[i]!, fg[i]!, bg[i]!);
+    }
+    hud(grid, hr, text, HUD);
   }
 
   /** Like put, but also paints the cell background. */
@@ -1077,33 +1242,232 @@ export class Reef {
     }
   }
 
-  private drawFish() {
-    const { nf, fx, fy, fvx, fsp, cols } = this;
-    for (let i = 0; i < nf; i += 1) {
-      const hx = Math.floor(fx[i]!);
-      const row = Math.floor(fy[i]! / 2);
-      if (row < 2 || row >= this.rows) continue;
-      const sp = fsp[i]!;
-      const right = fvx[i]! >= 0;
-      const li = row * cols + Math.max(0, Math.min(cols - 1, hx));
-      const ramp = FISH[sp as 0 | 1 | 2];
-      const col = pick(ramp, clamp(0.4 + this.lightMap[li]! * 0.9));
-      if (sp === 0) {
-        for (let c = 0; c < 3; c += 1) {
-          const x = right ? hx - 2 + c : hx + c;
-          this.put(x, row, (right ? FISH_R : FISH_L)[c]!, col);
-        }
-      } else if (sp === 1) {
-        // yellow tang: (°>  /  <°)
-        const g = right ? TANG_R : TANG_L;
-        for (let c = 0; c < 3; c += 1) {
-          this.put(right ? hx - 2 + c : hx + c, row, g[c]!, col);
-        }
-      } else {
-        this.put(right ? hx - 1 : hx + 1, row, right ? 0x203a : 0x2039, col); // › / ‹
-        this.put(hx, row, right ? 62 : 60, col);
+  /** One square pixel (half a cell); composites with others this frame. */
+  private px(X: number, Y: number, col: number) {
+    if (X < 0 || X >= this.cols || Y < 4 || Y >= this.hpx) return;
+    const i = (Y >> 1) * this.cols + X;
+    if (this.pst[i] !== this.stamp) {
+      this.pst[i] = this.stamp;
+      this.ptop[i] = 0;
+      this.pbot[i] = 0;
+      this.pbg[i] = this.bg[i]!;
+    }
+    if (Y & 1) this.pbot[i] = col;
+    else this.ptop[i] = col;
+    const tp = this.ptop[i]!;
+    const bt = this.pbot[i]!;
+    if (tp && bt) {
+      this.code[i] = tp === bt ? CH.full : CH.upper;
+      this.fg[i] = tp;
+      this.bg[i] = tp === bt ? this.pbg[i]! : bt;
+    } else {
+      this.code[i] = tp ? CH.upper : CH.lower;
+      this.fg[i] = tp || bt;
+      this.bg[i] = this.pbg[i]!;
+    }
+  }
+
+  /** Colour for a sprite key at a light level 0..1. */
+  private keyCol(k: number, lv: number): number {
+    switch (k) {
+      case 111: // o
+        return pick(FISH[0], lv);
+      case 121: // y
+        return pick(FISH[1], lv);
+      case 115: // s
+        return lv > 0.97 ? WHITE : pick(FISH[2], lv);
+      case 110: // n
+        return pick(FISH[2], lv * 0.45);
+      case 98: // b
+        return pick(PARROT, lv * 0.7);
+      case 116: // t
+        return pick(PARROT, lv + 0.35);
+      case 112: // p
+        return CORAL_PINK[2]!;
+      case 119: // w
+        return WHITE;
+      case 107: // k
+        return INK;
+      case 83: // S
+        return pick(SHELL, lv * 0.6);
+      case 104: // h
+        return pick(SHELL, lv * 0.6 + 0.4);
+      case 103: // g
+        return pick(SKIN, lv);
+      case 71: // G
+        return pick(SKIN, lv * 0.4);
+      case 114: // r
+        return pick(CORAL_ORANGE, lv + 0.25);
+      case 82: // R
+        return pick(CORAL_ORANGE, lv * 0.8);
+      default: // f: fins
+        return pick(FISH[1], lv + 0.3);
+    }
+  }
+
+  /** Draws a sprite with its top-left pixel at (x0 cells, y0 px). */
+  private blit(
+    spr: Sprite,
+    x0: number,
+    y0: number,
+    right: boolean,
+    lv: number,
+    shimmer = 0,
+  ) {
+    const w = spr[0]!.length;
+    for (let r = 0; r < spr.length; r += 1) {
+      const row = spr[r]!;
+      for (let c = 0; c < w; c += 1) {
+        const k = row.charCodeAt(c);
+        if (k === 46) continue;
+        const l = k === 115 ? lv + shimmer : lv;
+        this.px(right ? x0 + c : x0 + w - 1 - c, y0 + r, this.keyCol(k, l));
       }
     }
+  }
+
+  private drawFish() {
+    const { nf, fx, fy, fgrp, cols, t } = this;
+    for (let i = 0; i < nf; i += 1) {
+      const sp = fgrp[i]!;
+      const frames = SPECIES[sp as 0 | 1 | 2 | 3];
+      const spr = frames[this.fph[i]! < 1 ? 0 : 1]!;
+      const w = spr[0]!.length;
+      const x0 = Math.floor(fx[i]!) - (w >> 1);
+      const y0 = Math.floor(fy[i]!) - (spr.length >> 1);
+      const row = Math.max(0, Math.min(this.rows - 1, y0 >> 1));
+      const li = row * cols + Math.max(0, Math.min(cols - 1, x0 + (w >> 1)));
+      const lv = clamp(0.35 + this.lightMap[li]! * 0.8);
+      // sardines flash silver as they turn in the light
+      const sh =
+        sp === 0
+          ? 0.45 *
+            Math.sin(t * 4 + i * 1.3 + fy[i]! * 0.25) *
+            Math.sin(t * 1.3 + i)
+          : 0;
+      this.blit(spr, x0, y0, this.fdir[i]! > 0, lv, sh);
+    }
+  }
+
+  /** Sea turtle: glides across now and then, flippers rowing slowly. */
+  private drawTurtle() {
+    const { cols, t, hpx } = this;
+    const P = 62;
+    const v = 4.2;
+    const w = TURTLE_BODY[0]!.length;
+    const local = (t + 13) % P;
+    const run = local * v - w - 2;
+    if (run > cols + 2) return;
+    const cyc = Math.floor((t + 13) / P);
+    const right = (cyc & 1) === 0;
+    const x0 = Math.round(right ? run : cols - run - w);
+    const y0 = Math.round(hpx * 0.3 + 3 * Math.sin(t * 0.35));
+    const li =
+      Math.max(0, Math.min(this.rows - 1, (y0 >> 1) + 1)) * cols +
+      Math.max(0, Math.min(cols - 1, x0 + 10));
+    const lv = clamp(0.35 + this.lightMap[li]! * 0.8);
+    const stroke = Math.sin(t * 1.4) > 0 ? 0 : 1;
+    this.blit(TURTLE_BODY, x0, y0, right, lv);
+    this.blit(TURTLE_FLIP[stroke]!, x0, y0 + TURTLE_BODY.length, right, lv);
+  }
+
+  /** Manta ray seen from above: a dark diamond that beats its wings. */
+  private drawManta() {
+    const { cols, t, hpx } = this;
+    const P = 47;
+    const v = 6.5;
+    const L = Math.max(5, Math.round(cols * 0.036)); // half length, cells
+    const local = (t + 8) % P;
+    const run = local * v - L * 2;
+    if (run > cols + L * 2) return;
+    const cyc = Math.floor((t + 8) / P);
+    const right = (cyc & 1) === 1;
+    const cx = right ? run : cols - run;
+    const cy = hpx * 0.28 + 2 * Math.sin(t * 0.5);
+    const flap = 0.55 + 0.45 * Math.cos(t * 1.7);
+    const span = L * 1.25 * flap + 2;
+    const dark = pick(WATER, 0.05);
+    const edge = pick(WATER, 0.45);
+    for (let X = Math.floor(cx - L * 2); X <= Math.ceil(cx + L); X += 1) {
+      const u = ((X + 0.5 - cx) / L) * (right ? 1 : -1); // +1 head
+      if (u < -2 || u > 1.05) continue;
+      if (u < -0.75) {
+        // the whip tail
+        if (u > -1.9)
+          this.px(X, Math.round(cy + 0.3 * Math.sin(t * 3 + u * 4)), dark);
+        continue;
+      }
+      // wing half-span: a convex leading edge out to pointed tips just
+      // behind the head, then a deeply concave trailing edge
+      const TIP = -0.15;
+      const hs =
+        u >= TIP
+          ? Math.max(1.5, span * ((1 - u) / (1 - TIP)) ** 0.55)
+          : Math.max(1, span * ((u + 0.75) / (TIP + 0.75)) ** 2.4);
+      for (let Y = Math.floor(cy - hs); Y <= Math.ceil(cy + hs); Y += 1) {
+        const a = Math.abs(Y + 0.5 - cy);
+        if (a > hs) continue;
+        // the wingtips catch the light as they beat
+        this.px(X, Y, a > hs - 1.3 && a > 2 ? edge : dark);
+      }
+      // cephalic fins at the front
+      if (u > 0.85) {
+        this.px(X, Math.round(cy - 1.5), dark);
+        this.px(X, Math.round(cy + 1.5), dark);
+      }
+    }
+  }
+
+  /** Crabs scuttle sideways over the sand, pausing between dashes. */
+  private drawCrabs() {
+    const { cols, t } = this;
+    const n = cols >= 100 ? 2 : 1;
+    for (let k = 0; k < n; k += 1) {
+      const home = cols * (k === 0 ? 0.36 : 0.64);
+      // eased back-and-forth: dash, rest, dash back
+      const ph = t * 0.23 + k * 1.7;
+      const tri = Math.sin(ph * Math.PI);
+      const pos = Math.sign(tri) * Math.min(1, Math.abs(tri) * 1.6);
+      const x = home + pos * 7;
+      const moving =
+        Math.abs(Math.cos(ph * Math.PI)) > 0.35 && Math.abs(tri) < 0.62;
+      const xi = Math.round(clamp(x, 0, cols - 1));
+      const top = this.solid[Math.round(clamp(xi + 5, 0, cols - 1))]! * 2;
+      const frame = moving ? Math.floor(t * 10) & 1 : 0;
+      const li =
+        Math.max(0, Math.min(this.rows - 1, (top >> 1) - 1)) * cols + xi;
+      const lv = clamp(0.3 + this.lightMap[li]! * 0.8);
+      this.blit(CRAB[frame]!, xi, top - 4, true, lv);
+    }
+  }
+
+  /** A seahorse holding on beside a kelp stalk, its back fin fluttering. */
+  private drawSeahorse() {
+    const { cols, t } = this;
+    let best = -1;
+    let bd = 1e9;
+    for (let k = 0; k < this.nk; k += 1) {
+      if (this.kback[k]) continue;
+      const x = this.kx[this.koff[k]!]!;
+      const d = Math.abs(x - cols * 0.7);
+      if (d < bd) {
+        bd = d;
+        best = k;
+      }
+    }
+    if (best < 0) return;
+    const o = this.koff[best]!;
+    const j = Math.max(1, Math.floor(this.kn[best]! * 0.3));
+    const nx = this.kx[o + j]!;
+    const ny = this.ky[o + j]!;
+    const x0 = Math.round(nx + 1);
+    const y0 = Math.round(ny - 8 + 1.5 * Math.sin(t * 0.8));
+    const row = Math.max(0, Math.min(this.rows - 1, (y0 >> 1) + 2));
+    const lv = clamp(
+      0.4 +
+        this.lightMap[row * cols + Math.max(0, Math.min(cols - 1, x0))]! * 0.8,
+    );
+    this.blit(SEAHORSE[Math.floor(t * 6) & 1]!, x0, y0, true, lv);
   }
 
   private drawJelly() {
@@ -1122,113 +1486,108 @@ export class Reef {
         if (d > 1) continue;
         const i = r * cols + x;
         if (this.kind[i] === 1 || this.kind[i] === 2) continue;
+        if (this.pst[i] === this.stamp) continue; // a sprite is here
         const lv = clamp(this.lightMap[i]! + 0.2 * (1 - d) * (1 - d));
         this.bg[i] = pick(WATER, lv);
       }
     }
+    // everything below is drawn in braille dots: 2 per cell across, 2 per
+    // pixel down, so the jellyfish stays fine and see-through
+    this.nD = 0;
     // tentacles: long, thinning and fading toward the tips
     for (let a = 0; a < TENT; a += 1) {
       const oral = a === TENT >> 1; // the frilly central arm
       for (let j = 1; j < TENT_N; j += 1) {
         const i0 = a * TENT_N + j - 1;
-        const i1 = i0 + 1;
-        const x = Math.floor(this.tx[i1]!);
-        const r = Math.floor(this.ty[i1]! / 2);
-        const s =
-          (this.tx[i1]! - this.tx[i0]!) /
-          Math.max(0.3, this.ty[i1]! - this.ty[i0]!);
-        const ch = oral
-          ? j % 2 === 0
-            ? 0xa7 /* § */
-            : 0x283 /* ʃ */
-          : j >= TENT_N - 2
-            ? j === TENT_N - 1
-              ? 46
-              : 0xb7
-            : s > 0.5
-              ? 92
-              : s < -0.5
-                ? 47
-                : s > 0.18
-                  ? 40
-                  : s < -0.18
-                    ? 41
-                    : 124;
-        const shade = oral ? 3 : Math.max(0, 3 - Math.floor((j * 4) / TENT_N));
-        this.put(x, r, ch, JELLY[shade]!);
+        const x0 = this.tx[i0]!;
+        const y0 = this.ty[i0]!;
+        const x1 = this.tx[i0 + 1]!;
+        const y1 = this.ty[i0 + 1]!;
+        const lv = oral ? 0.8 : 0.75 - (0.5 * j) / TENT_N;
+        for (let q = 0; q < 4; q += 1) {
+          const f = q / 4;
+          const x = x0 + (x1 - x0) * f;
+          const y = y0 + (y1 - y0) * f;
+          this.dot(x, y, lv);
+          if (oral) {
+            // frilled lips either side of the arm
+            const w = 0.6 * Math.sin(j * 1.7 + q * 1.6 + this.t * 2);
+            this.dot(x + w, y + 0.25, lv - 0.1);
+            this.dot(x - w * 0.8, y + 0.5, lv - 0.15);
+          }
+        }
       }
     }
-    // bell: a half-ellipse rasterised in half-rows, wide and flat when
-    // relaxed, narrow and tall when contracted; scalloped rim below
+    // bell: a half-ellipse, wide and flat when relaxed, narrow and tall
+    // when contracted: a bright double membrane, radial canals, a ring of
+    // glowing gonads and a frilled skirt under the rim
     const rx = 9 * (0.6 + 0.4 * sc);
     const ry = 7 * (1.4 - 0.4 * sc);
     const bx0 = this.jx + 0.5;
     const by0 = this.jy + 4.5; // rim line, px
-    const inBell = (x: number, py: number) => {
-      const u = (x + 0.5 - bx0) / rx;
-      const v = (py + 0.5 - by0) / ry;
-      return py < by0 && u * u + v * v < 1;
-    };
     const spin = Math.floor(this.t * 5);
-    const r0 = Math.floor((by0 - ry) / 2) - 1;
-    const r1 = Math.floor(by0 / 2);
-    for (let r = r0; r <= r1; r += 1) {
-      if (!glowRow(r)) continue;
-      for (let x = Math.floor(bx0 - rx) - 1; x <= Math.ceil(bx0 + rx); x += 1) {
-        if (x < 0 || x >= cols) continue;
-        const top = inBell(x, r * 2);
-        const bot = inBell(x, r * 2 + 1);
-        if (!top && !bot) continue;
-        const i = r * cols + x;
-        const ux = (x + 0.5 - bx0) / rx;
-        const vy = (r * 2 + 1 - by0) / ry; // -1 crown → 0 rim
-        const rd = Math.sqrt(ux * ux + vy * vy);
-        if (top && bot) {
-          // translucent dome: the membrane is seen edge-on near the outline
-          // (bright), face-on in the middle (the water shows through); a
-          // highlight sits on the crown and a ring of gonads glows inside
-          const hl = clamp(1 - Math.hypot(ux + 0.25, vy + 0.7) * 2.2);
-          const mem = clamp((rd - 0.45) / 0.55) ** 2;
-          const bright = clamp(mem * 0.85 + hl * 0.9);
-          const ring = Math.abs(rd - 0.55) < 0.1 && vy > -0.6;
-          const lit = ring && (x + spin) % 3 === 0;
-          let ch: number;
-          let col: number;
-          if (ring) {
-            ch = lit ? 0x2218 : 0xb7;
-            col = JELLY[lit ? 4 : 3]!;
-          } else {
-            const th = bayer8(x, r);
-            ch =
-              bright > 0.75
-                ? CH.medium
-                : bright > 0.45
-                  ? CH.light
-                  : bright > 0.2 + th * 0.2
-                    ? 0x2219
-                    : bright > 0.08 + th * 0.2
-                      ? 0xb7
-                      : 32;
-            col = pick(JELLY, 0.25 + bright * 0.75);
+    const dx0 = Math.floor((bx0 - rx - 1) * 2);
+    const dx1 = Math.ceil((bx0 + rx + 1) * 2);
+    const dy0 = Math.floor((by0 - ry - 1) * 2);
+    const dy1 = Math.ceil((by0 + 1.6) * 2);
+    for (let Yd = dy0; Yd <= dy1; Yd += 1) {
+      const y = (Yd + 0.5) / 2;
+      const v = (y - by0) / ry;
+      for (let Xd = dx0; Xd <= dx1; Xd += 1) {
+        const x = (Xd + 0.5) / 2;
+        const u = (x - bx0) / rx;
+        if (v > 0) {
+          // the skirt: a scalloped frill hanging below the rim
+          if (Math.abs(u) < 0.98 && y - by0 < 1.4) {
+            const sc2 = Math.abs(Math.sin((u * 7 + this.t * 0.6) * Math.PI));
+            if ((y - by0) * 1.1 < sc2 && ((Xd + spin) & 1) === 0)
+              this.dot(x, y, 0.62);
           }
-          // the rim of the membrane tints the water; the middle stays clear
-          const keep = this.bg[i]!;
-          this.putB(x, r, ch, col, rd > 0.8 ? JELLY[0]! : keep);
-        } else {
-          // half-cell outline of the dome over the water
-          this.code[i] = top ? CH.upper : CH.lower;
-          this.fg[i] = JELLY[vy < -0.6 ? 4 : vy < -0.25 ? 3 : 1]!;
+          continue;
         }
+        const e = Math.sqrt(u * u + v * v);
+        if (e > 1.06) continue;
+        let lv = -1;
+        if (e > 0.9)
+          lv = 0.92 + 0.08 * -v; // outer membrane
+        else if (Math.abs(e - 0.74) < 0.05 && v < -0.2)
+          lv = 0.6; // inner
+        else if (Math.hypot(u + 0.3, v + 0.72) < 0.16)
+          lv = 1; // highlight
+        else if (Math.abs(e - 0.45) < 0.07 && v < -0.1) {
+          // gonads: four glowing loops that shimmer round the ring
+          if ((Xd + Yd + spin) % 3 !== 0) lv = 0.85;
+        } else {
+          const ang = Math.atan2(u, -v);
+          const canal = Math.abs(((ang * 8) / Math.PI) % 1);
+          if ((canal < 0.08 || canal > 0.92) && (Yd & 1) === 0) lv = 0.45;
+          else if ((Xd * 3 + Yd * 5) % 11 === 0) lv = 0.3; // speckle
+        }
+        if (lv >= 0) this.dot(x, y, lv);
       }
     }
-    const rr = r1 + 1;
-    if (glowRow(rr)) {
-      const w = Math.round(rx);
-      for (let dx = -w; dx <= w; dx += 1) {
-        const ch = (dx + w) % 2 === 0 ? 0x2c7 : 39; // ˇ'
-        this.put(Math.floor(bx0) + dx, rr, ch, JELLY[2 + ((dx + spin) & 1)]!);
-      }
+    // flush the dots into cells
+    for (let k = 0; k < this.nD; k += 1) {
+      const i = this.dCells[k]!;
+      this.code[i] = 0x2800 + this.dBits[i]!;
+      this.fg[i] = pick(JELLY, this.dLvl[i]!);
+      this.dBits[i] = 0;
+      this.dLvl[i] = 0;
     }
+  }
+
+  /** One braille dot at (x cells, y px). */
+  private dot(x: number, y: number, lv: number) {
+    const Xd = Math.floor(x * 2);
+    const Yd = Math.floor(y * 2);
+    const cx = Xd >> 1;
+    const r = Yd >> 2;
+    if (cx < 0 || cx >= this.cols || r < 2 || r >= this.rows) return;
+    const i = r * this.cols + cx;
+    if (this.kind[i] === 1 || this.kind[i] === 2) return;
+    if (this.dBits[i] === 0) this.dCells[this.nD++] = i;
+    this.dBits[i] = this.dBits[i]! | BRAILLE_BIT[(Yd & 3) * 2 + (Xd & 1)]!;
+    if (lv > this.dLvl[i]!) this.dLvl[i] = lv;
   }
 
   private drawBubbles() {
@@ -1320,9 +1679,10 @@ const reef: SceneDef = {
   id: "reef",
   title: "Kelp reef",
   caption:
-    "An underwater reef where a school of fish weaves between swaying kelp, a jellyfish pulses upward, bubbles rise and sunlight ripples across the sand.",
+    "An underwater reef where a shimmering sardine school, yellow tangs, blue parrotfish and clownfish by their anemone weave between swaying kelp, a sea turtle and a manta ray glide past, a seahorse clings to the kelp, crabs scuttle over the sand and a jellyfish pulses upward under rippling sunlight.",
   physics: [
-    "Fish: boids (separation, alignment, cohesion) with speed limits, soft walls and a mid-depth pull.",
+    "Fish: boids (separation sized to each species' sprite, alignment, cohesion) with speed limits, soft walls and a depth lane per school.",
+    "Sprites: half-block pixel art with two tail-beat frames, mirrored when a fish turns.",
     "Kelp: Verlet chains, 6 relaxation passes; buoyancy up, depth-varying noise current sideways.",
     "Jellyfish: bell contracts for thrust, then glides and sinks; tentacles are lagging Verlet strands.",
     "Bubbles: buoyancy vs quadratic drag, sinusoidal wobble, grow as they rise and pop into the surface.",

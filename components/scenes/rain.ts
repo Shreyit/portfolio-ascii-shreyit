@@ -33,7 +33,8 @@ const RAIN = 7;
 const ROAD = 8;
 const BOLT = 9;
 const RED = 10;
-const NF = 11;
+const YEL = 11;
+const NF = 12;
 const NONE = 255;
 const RAMPS: [readonly string[], number][] = [
   [
@@ -47,7 +48,7 @@ const RAMPS: [readonly string[], number][] = [
       "#8e3c78",
       "#d890b8",
     ],
-    12,
+    10,
   ],
   [
     [
@@ -60,14 +61,16 @@ const RAMPS: [readonly string[], number][] = [
       "#6b70a0",
       "#b0b4e0",
     ],
-    10,
+    9,
   ],
-  [["#2a1a0c", "#6a4116", "#c98a2c", "#ffd27a", "#fff1c8"], 7],
+  [["#2a1a0c", "#6a4116", "#c98a2c", "#ffd27a", "#fff1c8"], 6],
   [["#0e1a33", "#2c5a9a", "#7ab8ff", "#d4ecff"], 4],
-  [["#1e0618", "#5a0f45", "#c21f8a", "#ff4fd0", "#ffc8f2"], 7],
-  [["#041a20", "#0c4a58", "#14a8c0", "#3ff2ff", "#d0fcff"], 7],
+  // hot magenta neon
+  [["#1e0418", "#5c0a48", "#c4128a", "#ff2fb0", "#ffc4ee"], 7],
+  // electric cyan (#02d7f2)
+  [["#021a20", "#05495a", "#039bb4", "#02d7f2", "#c4faff"], 7],
   [["#1c1006", "#5a3410", "#c27a1e", "#ffb347", "#fff0c8"], 7],
-  [["#141a2c", "#2a3654", "#4a5a80", "#8a9cc8", "#dce6ff"], 7],
+  [["#141a2c", "#2a3654", "#4a5a80", "#8a9cc8", "#dce6ff"], 6],
   [
     [
       "#040509",
@@ -78,10 +81,13 @@ const RAMPS: [readonly string[], number][] = [
       "#5a6080",
       "#a0a8d0",
     ],
-    7,
+    6,
   ],
   [["#9a8cff", "#e0dcff", "#ffffff"], 3],
-  [["#3a0810", "#a01a2a", "#ff4050"], 3],
+  // hot red
+  [["#3a0610", "#9a1024", "#ff2a3c", "#ff8a90", "#ffd8da"], 5],
+  // signal yellow (#fcee0a)
+  [["#1e1c02", "#5a5206", "#b8aa08", "#fcee0a", "#fffbc4"], 6],
 ];
 const HUD = pal.add("#545a7c");
 const LUT = new Uint8Array(NF * 16);
@@ -100,11 +106,18 @@ const col = (f: number, l: number) => {
   return LUT[f * 16 + k]!;
 };
 // How much the lightning flash lifts each family (sky most, emitters least).
-const FLASH = [0.75, 0.5, 0.08, 0.08, 0.08, 0.08, 0.08, 0.4, 0.4, 0, 0];
+const FLASH = [0.75, 0.5, 0.08, 0.08, 0.08, 0.08, 0.08, 0.4, 0.4, 0, 0, 0.05];
 const EMIT = new Uint8Array(NF);
-for (const f of [WARM, COOL, PINK, CYAN, AMBER, RED]) EMIT[f] = 1;
+for (const f of [WARM, COOL, PINK, CYAN, AMBER, RED, YEL]) EMIT[f] = 1;
 
 const c = (s: string) => s.charCodeAt(0);
+// quadrant blocks by mask (1 top-left, 2 top-right, 4 bottom-left, 8 bottom-right)
+const QUAD = [
+  32, 0x2598, 0x259d, 0x2580, 0x2596, 0x258c, 0x259e, 0x259b, 0x2597, 0x259a,
+  0x2590, 0x259c, 0x2584, 0x2599, 0x259f, 0x2588,
+];
+// braille dot bits for (row, column) in a cell's 4×2 dot grid
+const BRAILLE_BIT = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
 const SP = 32;
 const BLK = 0x2588; // █
 const UPH = 0x2580; // ▀
@@ -119,7 +132,10 @@ const DROPS_PER_CELL = 1400 / (132 * 40); // at rain = 1
 const MAX_SPL = 600;
 const MAX_BOLT = 400;
 const MAX_WIN = 3000;
-const MAX_LET = 40;
+const MAX_LET = 48;
+const MAX_RED = 16;
+const MAX_GLOW = 8;
+const MAX_STRIP = 128;
 const G = 150; // rows/s² at the nearest depth (scaled by projection)
 const VT = 64; // terminal speed, rows/s, nearest depth
 const UMB = 6.5; // umbrella radius in column widths
@@ -129,6 +145,39 @@ const F_DECAY = Math.exp(-DT / 0.16); // flash afterglow
 const S_DECAY = Math.exp(-DT / 0.45); // thunder rumble
 const UP_A = 1 - Math.exp(-DT / 0.012); // neon ignition (fast)
 const DN_A = 1 - Math.exp(-DT / 0.05); // neon decay (plasma lingers)
+const GLITCH_P = 4.3; // seconds between feed glitches
+// mirrored block glyphs, for sprites that face left
+const MIRROR: Record<number, number> = {
+  0x2596: 0x2597, // ▖ ▗
+  0x2597: 0x2596,
+  0x2598: 0x259d, // ▘ ▝
+  0x259d: 0x2598,
+  0x258c: 0x2590, // ▌ ▐
+  0x2590: 0x258c,
+};
+// flying cars: [row as a fraction of R, speed in cols/s, size, phase]
+const LANES: readonly (readonly [number, number, number, number])[] = [
+  [0.16, 3.2, 0, 0],
+  [0.21, -4.6, 0, 37],
+  [0.25, 2.4, 0, 90],
+  [0.29, 7.5, 1, 11],
+  [0.33, -6.2, 1, 70],
+];
+// sprites: rows of glyphs and a colour key per glyph
+// (r red tail, b body, c canopy, y headlight, p underglow, h beam)
+const CAR_SPRITES: readonly (readonly [string, string][])[] = [
+  [["•▄▄•", "rbby"]],
+  [
+    [" ▗▄▖ ", " bcb "],
+    ["▐███▌---", "rbbbyhhh"],
+  ],
+  [
+    ["  ▗▄▄▄▄▄▖  ", "  bbcccbb  "],
+    ["▐█████████▌=--", "rbbbbbbbbbyhhh"],
+    ["  ▀▀   ▀▀ ", "  pp   pp "],
+  ],
+];
+const NEAR_P = 13; // seconds between near passes
 
 export class City {
   C = 0;
@@ -210,8 +259,29 @@ export class City {
   signDeadT = new Float32Array(8);
   nSign = 0;
   // red aviation lights
-  redI = new Int32Array(8);
+  redI = new Int32Array(MAX_RED);
   nRed = 0;
+  // the megacorp arcology: centre column, crown row, light-strip cells
+  arcX = 0;
+  arcTop = 0;
+  arcFoot = new Int16Array(0); // per column: first arcology row (R = none)
+  strip = new Int32Array(MAX_STRIP);
+  nStrip = 0;
+  // holographic billboard (cells, inclusive-exclusive)
+  hx0 = 0;
+  hx1 = 0;
+  hy0 = 0;
+  hy1 = 0;
+  // street-level light boxes (vending machines): cell + colour family
+  gI = new Int32Array(MAX_GLOW);
+  gF = new Uint8Array(MAX_GLOW);
+  gR = new Uint8Array(MAX_GLOW);
+  nGlow = 0;
+  // steam vents on the street (column, row)
+  ventX = new Int16Array(4);
+  ventY = new Int16Array(4);
+  nVent = 0;
+  allowGlitch = true;
   // lamp
   lampX = 0;
   lampTop = 0;
@@ -271,6 +341,10 @@ export class City {
     this.nLet = 0;
     this.nSign = 0;
     this.nRed = 0;
+    this.nStrip = 0;
+    this.nGlow = 0;
+    this.nVent = 0;
+    this.arcFoot = new Int16Array(C).fill(R);
     this.dOn.fill(0);
     this.active = 0;
     this.sLife.fill(0);
@@ -304,7 +378,7 @@ export class City {
         const ax = x + (w >> 1);
         for (let y = top - 3; y < top; y += 1)
           this.put(ax, y, c("|"), BLD, 0.55, 0);
-        if (this.nRed < 8 && top - 4 >= 0)
+        if (this.nRed < MAX_RED && top - 4 >= 0)
           this.redI[this.nRed++] = (top - 4) * C + ax;
       }
       for (let yy = top + 1; yy < st - 1; yy += 2) {
@@ -315,6 +389,8 @@ export class City {
       }
       x += w + (lr() < 0.3 ? 1 : 0);
     }
+
+    this.arcology();
 
     // mid blocks: slate, a lit roof edge, a regular grid of windows
     x = -2;
@@ -330,7 +406,7 @@ export class City {
         if (lr() < 0.5) {
           this.put(ax, top - 1, c("|"), BLD, 0.45, 1);
           this.put(ax, top - 2, c("|"), BLD, 0.4, 1);
-          if (this.nRed < 8 && ax >= 0 && ax < C)
+          if (this.nRed < MAX_RED && ax >= 0 && ax < C)
             this.redI[this.nRed++] = (top - 3) * C + ax;
         } else {
           for (let k = 0; k < 3; k += 1) {
@@ -380,7 +456,7 @@ export class City {
       );
       this.front[xx] = st - 4;
     }
-    this.sign("NOODLES", lw - 3, lTop + 4, true, PINK);
+    this.sign("NOODLES", lw - 3, lTop + 4, true, RED);
 
     // near right: hotel with a vertical sign and a bar on the ground floor
     const rx = Math.round(C * 0.8);
@@ -393,6 +469,7 @@ export class City {
     this.sign("HOTEL", rx + 2, rTop + 2, true, CYAN);
     const barX = rx + Math.max(4, ((C - rx) >> 1) - 1);
     this.sign("BAR", barX, st - 5, false, PINK);
+    this.vending(rx - 3, YEL);
     this.interior(rx + 3, C - 1, st - 3, [rx + 4, rx + 5], PINK, 0.3);
 
     // kiosk in the middle: low, bright, "OPEN"
@@ -402,7 +479,29 @@ export class City {
     this.block(k0, k1 - k0, kTop, 2, 0.14);
     for (let xx = k0; xx < k1; xx += 1) this.put(xx, kTop, LOH, BLD, 0.3, 2);
     this.interior(k0 + 2, k1 - 2, st - 3, [], AMBER, 0.44);
-    this.sign("OPEN", ((k0 + k1) >> 1) - 2, kTop + 2, false, AMBER);
+    this.sign("OPEN", ((k0 + k1) >> 1) - 2, kTop + 2, false, YEL);
+    this.vending(lw + 1, CYAN);
+    this.vending(k1 + 1, PINK);
+
+    // steam vents: two manholes in the road, a grate at the curb
+    const vents: [number, number][] = [
+      [Math.round(C * 0.6), st + 2],
+      [Math.round(C * 0.25), st + 1],
+      [Math.round(C * 0.93), st + 3],
+    ];
+    for (const [vx, vy] of vents) {
+      if (vy >= R) continue;
+      this.ventX[this.nVent] = vx;
+      this.ventY[this.nVent] = vy;
+      this.nVent += 1;
+    }
+
+    // the holographic billboard hangs in the sky between the arcology and
+    // the lamp, over the far and mid blocks
+    this.hx0 = Math.round(C * 0.43);
+    this.hx1 = Math.round(C * 0.64);
+    this.hy0 = Math.round(R * 0.1);
+    this.hy1 = Math.round(R * 0.44);
 
     // streetlamp: pole, arm, a bulb whose cone lights the rain
     const lampX = Math.round(C * 0.69);
@@ -560,12 +659,173 @@ export class City {
     this.wLay[k] = lay;
     this.wCh[k] = ch;
     this.wLit[k] = hash2(x, y, 31 + lay) < (lay === 0 ? 0.75 : 0.5) ? 1 : 0;
-    this.wCool[k] = hash2(x, y, 41) < 0.12 ? 1 : 0;
+    // 0 warm, 1 TV blue, 2 magenta neon, 3 cyan neon, 4 yellow
+    const q = hash2(x, y, 41);
+    this.wCool[k] =
+      q < 0.08 ? 1 : q < 0.13 ? 2 : q < 0.19 ? 3 : q < 0.3 ? 4 : 0;
     this.wLvl[k] = 0.35 + 0.45 * hash2(x, y, 51);
     if (lay === 2) {
       // blinds: some near windows only half lit
       const b = hash2(x, y, 61);
       this.wCh[k] = b < 0.2 ? LOH : b < 0.3 ? UPH : ch;
+    }
+  }
+
+  /**
+   * The megacorp arcology: a stepped black tower over the far blocks, a lit
+   * crown, light strips up its face, red aircraft lights on every setback.
+   */
+  private arcology() {
+    const { C, R, st } = this;
+    const s = R / 36;
+    const acx = Math.round(C * 0.3);
+    const hw = Math.max(4, Math.round(C * 0.06));
+    const aTop = Math.max(2, Math.round(R * 0.1));
+    this.arcX = acx;
+    this.arcTop = aTop;
+    // tiers: start row and half width
+    const tiers: [number, number][] = [
+      [aTop, Math.max(1, hw - 3)],
+      [aTop + Math.round(3 * s), hw - 2],
+      [aTop + Math.round(7 * s), hw - 1],
+      [aTop + Math.round(12 * s), hw],
+    ];
+    for (let dx = -hw; dx <= hw; dx += 1) {
+      const x = acx + dx;
+      if (x < 0 || x >= C) continue;
+      let top = st;
+      for (const [ty, th] of tiers) {
+        if (Math.abs(dx) <= th) {
+          top = ty;
+          break;
+        }
+      }
+      this.arcFoot[x] = top;
+      if (top < this.roof[x]!) this.roof[x] = top;
+      for (let y = top; y < st; y += 1) {
+        const i = y * C + x;
+        const fz = smoothstep(top, st + 2, y);
+        this.layer[i] = 0;
+        this.bChar[i] = SP;
+        this.bFam[i] = BLD;
+        this.bLvl[i] = 0;
+        this.bBgF[i] = BLD;
+        // near-black glass, a faint rim on the edges, fog toward the street
+        const rim = Math.abs(dx) === hw ? 0.05 : 0;
+        this.bBgL[i] = 0.1 + rim + 0.22 * fz * fz;
+      }
+    }
+    // drop the far towers' windows and spires that the arcology now hides
+    let n = 0;
+    for (let k = 0; k < this.nWin; k += 1) {
+      const i = this.wI[k]!;
+      const x = i % C;
+      const y = (i / C) | 0;
+      if (y >= this.arcFoot[x]!) continue;
+      this.wI[n] = i;
+      this.wW[n] = this.wW[k]!;
+      this.wLay[n] = this.wLay[k]!;
+      this.wLit[n] = this.wLit[k]!;
+      this.wCool[n] = this.wCool[k]!;
+      this.wLvl[n] = this.wLvl[k]!;
+      this.wCh[n] = this.wCh[k]!;
+      n += 1;
+    }
+    this.nWin = n;
+    n = 0;
+    for (let k = 0; k < this.nRed; k += 1) {
+      const i = this.redI[k]!;
+      if (Math.abs((i % C) - acx) <= hw + 1) continue;
+      this.redI[n++] = i;
+    }
+    this.nRed = n;
+
+    // crown: a narrow lit cap, ribbed glowing glass, a cyan ring under it
+    const cw = tiers[0]![1];
+    for (let dx = -cw; dx <= cw; dx += 1) {
+      if (Math.abs(dx) < cw) this.put(acx + dx, aTop - 1, LOH, YEL, 0.7, 0);
+      this.put(acx + dx, aTop, 0x258c, YEL, 0.92, 0);
+      this.put(acx + dx, aTop + 1, UPH, CYAN, 0.75, 0);
+    }
+    if (this.nGlow < MAX_GLOW) {
+      this.gI[this.nGlow] = aTop * C + acx;
+      this.gF[this.nGlow] = YEL;
+      this.gR[this.nGlow] = cw + 5;
+      this.nGlow += 1;
+    }
+    // a mast with a beacon on top
+    for (let y = aTop - 3; y < aTop - 1; y += 1)
+      this.put(acx, y, c("|"), BLD, 0.6, 0);
+    if (aTop - 4 >= 0 && this.nRed < MAX_RED)
+      this.redI[this.nRed++] = (aTop - 4) * C + acx;
+    // setback ledges: a lit lip and a red light on each corner
+    for (let k = 1; k < tiers.length; k += 1) {
+      const [ty, th] = tiers[k]!;
+      const prev = tiers[k - 1]![1];
+      for (let dx = prev + 1; dx <= th; dx += 1) {
+        this.put(acx - dx, ty, UPH, CYAN, 0.5, 0);
+        this.put(acx + dx, ty, UPH, CYAN, 0.5, 0);
+      }
+      if (ty - 1 >= 0 && this.nRed + 2 <= MAX_RED) {
+        if (acx - th >= 0) this.redI[this.nRed++] = (ty - 1) * C + acx - th;
+        if (acx + th < C) this.redI[this.nRed++] = (ty - 1) * C + acx + th;
+      }
+    }
+    // light strips running down the face, either side of the spine
+    for (const dx of [-1, 1]) {
+      for (let y = aTop + 2; y < st - 1; y += 1) {
+        const x = acx + dx;
+        if (this.nStrip >= MAX_STRIP || x < 0 || x >= C) continue;
+        this.put(x, y, 0x2502, CYAN, 0.3, 0);
+        this.strip[this.nStrip++] = y * C + x;
+      }
+    }
+    // office floors: fine dotted bands across the face
+    for (let y = aTop + 4; y < st - 1; y += 2) {
+      for (let dx = -hw + 1; dx < hw; dx += 1) {
+        const x = acx + dx;
+        if (Math.abs(dx) < 2 || x < 0 || x >= C || y < this.arcFoot[x]! + 1)
+          continue;
+        if (hash2(x, y, 17) < 0.55) {
+          const k = this.nWin;
+          this.addWin(x, y, 1, 0, hash2(x, y, 19) < 0.5 ? c(".") : c(":"));
+          if (this.nWin > k) {
+            this.wLit[k] = 1;
+            this.wCool[k] = hash2(x, y, 23) < 0.3 ? 3 : 0;
+          }
+        }
+      }
+    }
+    // the corp's name on the second tier, where it fits
+    const name = "KUROGANE";
+    const tw = 2 * tiers[1]![1] + 1;
+    if (tw >= name.length + 2)
+      this.sign(name, acx - (name.length >> 1), tiers[1]![0] + 1, false, YEL);
+  }
+
+  /** A street vending machine: a lit panel, product rows, a dark slot. */
+  private vending(x: number, fam: number) {
+    const { C, st } = this;
+    if (x < 0 || x + 1 >= C || st < 5) return;
+    for (let k = 0; k < 2; k += 1) {
+      const xx = x + k;
+      this.put(xx, st - 4, LOH, BLD, 0.42, 2);
+      this.put(xx, st - 3, SH2, fam, 0.85, 2);
+      this.put(xx, st - 2, k ? c(":") : c("."), fam, 0.7, 2);
+      this.put(xx, st - 1, LOH, BLD, 0.12, 2);
+      this.bBgF[(st - 3) * C + xx] = fam;
+      this.bBgL[(st - 3) * C + xx] = 0.5;
+      this.bBgF[(st - 2) * C + xx] = fam;
+      this.bBgL[(st - 2) * C + xx] = 0.3;
+      this.bBgF[(st - 1) * C + xx] = fam;
+      this.bBgL[(st - 1) * C + xx] = 0.2;
+      if (st - 4 < this.front[xx]!) this.front[xx] = st - 4;
+    }
+    if (this.nGlow < MAX_GLOW) {
+      this.gI[this.nGlow] = (st - 3) * C + x;
+      this.gF[this.nGlow] = fam;
+      this.gR[this.nGlow] = 5;
+      this.nGlow += 1;
     }
   }
 
@@ -1003,13 +1263,19 @@ export class City {
       }
     }
 
-    // red aviation lights blink on the spires
-    const blink = t % 1.6 < 0.18;
+    // red aviation lights blink on the spires, each on its own beat
     for (let k = 0; k < this.nRed; k += 1) {
       const i = this.redI[k]!;
-      cChar[i] = c("*");
+      const blink = (t + k * 0.37) % 1.6 < 0.2;
+      cChar[i] = blink ? c("*") : c(".");
       cFam[i] = RED;
-      cLvl[i] = blink ? 0.95 : 0.2;
+      cLvl[i] = blink ? 0.75 : 0.3;
+    }
+    // light pulses climb the arcology's strips
+    for (let k = 0; k < this.nStrip; k += 1) {
+      const i = this.strip[k]!;
+      const w = Math.cos(((i / C) | 0) * 0.42 + t * 2.2 + (k & 1) * 1.3);
+      cLvl[i] = 0.28 + (w > 0.75 ? (w - 0.75) * 2.6 : 0);
     }
 
     // windows; TVs flicker blue
@@ -1027,14 +1293,28 @@ export class City {
       }
       const cool = this.wCool[k]!;
       let l = this.wLvl[k]! * (lay === 0 ? 0.55 : lay === 1 ? 0.75 : 1);
-      if (cool) l *= 0.6 + 0.5 * noise2(t * 7, k, 3);
+      if (cool === 1) l *= 0.6 + 0.5 * noise2(t * 7, k, 3);
+      const wf =
+        cool === 1
+          ? COOL
+          : cool === 2
+            ? PINK
+            : cool === 3
+              ? CYAN
+              : cool === 4
+                ? YEL
+                : WARM;
       for (let q = 0; q < this.wW[k]!; q += 1) {
         const i = i0 + q;
         cChar[i] = this.wCh[k]!;
-        cFam[i] = cool ? COOL : WARM;
+        cFam[i] = wf;
         cLvl[i] = lay === 2 && q === 1 ? l * 0.8 : l;
       }
     }
+
+    this.drawHolo();
+    this.drawCars(0);
+    this.drawCars(1);
 
     // light map: the lamp cone plus a halo around every lit tube
     lAmt.set(this.cone);
@@ -1068,6 +1348,31 @@ export class City {
         }
       }
     }
+    // vending machines glow onto the pavement and the walls beside them
+    for (let g = 0; g < this.nGlow; g += 1) {
+      const gi = this.gI[g]!;
+      const f = this.gF[g]!;
+      const x0 = gi % C;
+      const y0 = (gi / C) | 0;
+      const gr = this.gR[g]!;
+      const gry = (gr + 1) >> 1;
+      for (let dy = -gry; dy <= gry; dy += 1) {
+        const y = y0 + dy;
+        if (y < 0 || y >= R) continue;
+        for (let dx = -gr; dx <= gr + 1; dx += 1) {
+          const x = x0 + dx;
+          if (x < 0 || x >= C) continue;
+          const d = Math.sqrt((dx - 0.5) * (dx - 0.5) + 4 * dy * dy) / gr;
+          if (d >= 1) continue;
+          const a = 0.55 * (0.4 + 0.6 * neon) * (1 - d) * (1 - d);
+          const i = y * C + x;
+          if (a > lAmt[i]!) {
+            lAmt[i] = a;
+            lFam[i] = f;
+          }
+        }
+      }
+    }
     // neon halo tints walls and air; the lamp throws a sparse dotted cone
     for (let y = 0; y < st; y += 1) {
       for (let x = 0; x < C; x += 1) {
@@ -1076,7 +1381,8 @@ export class City {
         if (a < 0.04) continue;
         const f = lFam[i]!;
         if (f !== AMBER) {
-          if (a < 0.1) continue;
+          // yellow turns to olive mud when dim: it lights the rain only
+          if (a < 0.1 || f === YEL) continue;
           if (cChar[i] === SP || cFam[i] === SKY || cFam[i] === BLD) {
             cBgF[i] = f;
             cBgL[i] = Math.min(0.36, a * 0.6);
@@ -1198,6 +1504,9 @@ export class City {
       }
     }
 
+    this.drawSteam(wind);
+    this.drawCars(2);
+
     // rain streaks, occluded by nearer buildings, tinted by nearby light
     for (let k = 0; k < MAX_DROPS; k += 1) {
       if (!this.dOn[k]) continue;
@@ -1253,6 +1562,8 @@ export class City {
       }
     }
 
+    this.drawCaption();
+
     // the bolt lives behind the whole city
     if (this.boltT > 0) {
       for (let k = 0; k < this.nBolt; k += 1) {
@@ -1272,29 +1583,327 @@ export class City {
       }
     }
 
-    // output: flash lifts every family, thunder shakes the frame
+    // output: flash lifts every family, thunder shakes the frame, and every
+    // few seconds the feed glitches: a few rows tear sideways and split into
+    // red and cyan ghosts
     const fl = this.flash;
     const sh = this.shake;
     const ox = sh > 0.25 ? Math.round(sh * Math.sin(t * 53)) : 0;
     const oy = sh > 0.5 ? Math.round(0.6 * sh * Math.sin(t * 37 + 1)) : 0;
+    const gi = Math.floor(t / GLITCH_P);
+    const glitch =
+      this.allowGlitch && t - gi * GLITCH_P < 0.28 && hash2(gi, 0, 501) < 0.85;
+    const gs = Math.floor(t * 24);
+    const b0 = Math.floor(hash2(gs, 1, 502) * R);
+    const b1 = Math.floor(hash2(gs, 2, 503) * R);
+    const h0 = 1 + Math.floor(hash2(gs, 3, 504) * 3);
+    const h1 = 1 + Math.floor(hash2(gs, 4, 505) * 2);
     for (let y = 0; y < R; y += 1) {
       let syy = y - oy;
       syy = syy < 0 ? 0 : syy >= R ? R - 1 : syy;
+      const torn =
+        glitch && ((y >= b0 && y < b0 + h0) || (y >= b1 && y < b1 + h1));
+      const gx = torn ? Math.round((hash2(y, gs, 506) - 0.5) * 12) || 2 : 0;
       for (let x = 0; x < C; x += 1) {
-        let sxx = x - ox;
+        let sxx = x - ox - gx;
         sxx = sxx < 0 ? 0 : sxx >= C ? C - 1 : sxx;
         const s = syy * C + sxx;
-        const f = cFam[s]!;
+        let f = cFam[s]!;
         const bf = cBgF[s]!;
         const bg = bf === NONE ? 0 : col(bf, cBgL[s]! + fl * FLASH[bf]!);
-        const ch = cChar[s]!;
-        const fg =
-          ch === SP ? bg || LUT[0]! : col(f, cLvl[s]! + fl * FLASH[f]!);
+        let ch = cChar[s]!;
+        let lv = cLvl[s]!;
+        if (torn) {
+          // chromatic split: a red ghost trails, a cyan ghost leads
+          const l = sxx > 1 ? cChar[s - 2]! : SP;
+          const r = sxx < C - 2 ? cChar[s + 2]! : SP;
+          if (ch === SP && l !== SP) {
+            ch = l;
+            f = RED;
+            lv = 0.6;
+          } else if (ch === SP && r !== SP) {
+            ch = r;
+            f = CYAN;
+            lv = 0.6;
+          } else if (ch !== SP && EMIT[f] === 0) {
+            lv += 0.12; // the torn slice runs hot
+          }
+        }
+        const fg = ch === SP ? bg || LUT[0]! : col(f, lv + fl * FLASH[f]!);
         grid.setCode(y * C + x, ch, fg, bg);
       }
     }
     const mmh = Math.round(clamp(p.rain ?? 0.6) * 22 * this.gust);
     hud(grid, hudRow(R), `mm/h ${mmh}  strikes ${this.strikes}`, HUD);
+  }
+
+  /** One flying car (AV) sprite at a column, facing its direction. */
+  private car(
+    x0: number,
+    y0: number,
+    size: number,
+    right: boolean,
+    lay: number,
+  ) {
+    const { C, R, layer, cChar, cFam, cLvl } = this;
+    const rows = CAR_SPRITES[size]!;
+    const w = rows[0]![0].length;
+    for (let r = 0; r < rows.length; r += 1) {
+      const [g, k] = rows[r]!;
+      const y = y0 + r;
+      if (y < 0 || y >= R) continue;
+      for (let q = 0; q < g.length; q += 1) {
+        const key = k[q]!;
+        if (key === " ") continue;
+        // the sprite faces right; mirror it around the body for left
+        const x = right ? x0 + q : x0 + w - 1 - q;
+        if (x < 0 || x >= C) continue;
+        const i = y * C + x;
+        if (layer[i]! > lay || this.isLet[i]) continue;
+        let ch = g.charCodeAt(q);
+        if (!right) ch = MIRROR[ch] ?? ch;
+        let f = BLD;
+        let l = 0.36;
+        if (key === "r") {
+          f = RED;
+          l = 0.58;
+        } else if (key === "y") {
+          f = YEL;
+          l = 0.95;
+        } else if (key === "c") {
+          f = CYAN;
+          l = 0.6;
+        } else if (key === "p") {
+          f = PINK;
+          l = 0.55 + 0.15 * Math.sin(this.t * 20 + q);
+        } else if (key === "h") {
+          f = YEL;
+          l = 0.5 - 0.12 * (q - g.length + 3);
+        }
+        cChar[i] = ch;
+        cFam[i] = f;
+        cLvl[i] = l;
+      }
+    }
+  }
+
+  /** Air traffic: far and mid lanes loop; a near car passes now and then. */
+  private drawCars(depth: number) {
+    const { C, R, t } = this;
+    if (depth < 2) {
+      for (const [fy, v, size, ph] of LANES) {
+        if ((size === 0) !== (depth === 0)) continue;
+        const span = C + 24;
+        const p = (((t * v + ph) % span) + span) % span;
+        const x = v > 0 ? p - 12 : C + 12 - p;
+        this.car(Math.round(x), Math.round(R * fy), size, v > 0, depth);
+      }
+      return;
+    }
+    const cyc = Math.floor(t / NEAR_P);
+    const tt = t - cyc * NEAR_P;
+    const v = 30;
+    const right = (cyc & 1) === 0;
+    const run = tt * v - 16;
+    if (run > C + 16) return;
+    const x = right ? run : C - run;
+    this.car(Math.round(x), Math.round(R * 0.36), 2, right, 2);
+  }
+
+  /**
+   * The holographic koi billboard: a top-down koi drawn in braille dots,
+   * cyan with magenta patches, swimming in place. Scanlines roll through it,
+   * rows slip sideways now and then and the projector drops out for a frame.
+   */
+  private drawHolo() {
+    const { C, t, hx0, hx1, hy0, hy1, layer, cChar, cFam, cLvl } = this;
+    const W = hx1 - hx0;
+    const H = hy1 - hy0;
+    if (W < 8 || H < 4) return;
+    const tick = Math.floor(t * 15);
+    if (hash2(tick, 3, 404) < 0.035) return;
+    const hum = 0.85 + 0.15 * noise2(t * 6, 0.5, 405);
+    const DW = W * 2;
+    const DH = H * 4;
+    const L = DW * 0.44; // half length, dots
+    const B = DH * 0.2; // body half width, dots
+    const cx = DW * 0.5 + Math.sin(t * 0.5) * DW * 0.04;
+    const cy = DH * 0.42 + Math.sin(t * 1.1) * DH * 0.03;
+    const scan = Math.floor(t * 9);
+    const gl = Math.floor(t * 7);
+    const fin = 0.75 + 0.25 * Math.sin(t * 4.2);
+    // a top-down koi: 0 none, 1 body, 2 outline/eye ring, 3 patch, 4 fin
+    const koi = (X: number, Y: number) => {
+      const u = (X - cx) / L; // -1 tail tip … +1 nose
+      if (u < -1.08 || u > 1.02) return 0;
+      // the body swings in a travelling wave, most at the tail
+      const tw = (1 - u) * 0.5;
+      const vv = (Y - cy) / B - 0.6 * Math.sin(2.4 * u - t * 3) * tw * tw;
+      const a = Math.abs(vv);
+      if (u < -0.55) {
+        // the tail: a forked fan of rays
+        const q = (-0.55 - u) / 0.53;
+        const fw = 0.3 + 1.1 * q;
+        return a < fw && a > 0.8 * q * q && (a > fw - 0.3 || (X | 0) % 2 === 0)
+          ? 4
+          : 0;
+      }
+      const sb = (u + 0.55) / 1.55;
+      const hw =
+        sb > 0.62
+          ? Math.sqrt(Math.max(0, 1 - ((sb - 0.62) / 0.4) ** 2))
+          : 0.3 + 0.7 * Math.sin((Math.PI / 2) * (sb / 0.62));
+      if (a < hw) {
+        const ex = (u - 0.8) * L;
+        const ey = (a - 0.45) * B;
+        const e2 = ex * ex + ey * ey;
+        if (e2 < 1.2) return 0; // the eyes
+        if (a > hw - 0.28 || e2 < 3.5) return 2;
+        if (sb < 0.95 && noise2(u * 2.4 + 7, vv * 1.3 + 3, 409) > 0.55)
+          return 3;
+        return 1;
+      }
+      // pectoral fins beat either side, behind the head
+      const pf = 1.3 * fin * (1 - Math.abs(sb - 0.6) / 0.1);
+      return pf > 0 && a < hw + pf ? 4 : 0;
+    };
+    for (let y = hy0; y < hy1; y += 1) {
+      const g = hash2(y, gl, 406);
+      const shift = g < 0.04 ? (g < 0.02 ? -2 : 3) : 0;
+      for (let x = hx0; x < hx1; x += 1) {
+        const i = y * C + x;
+        if (layer[i]! >= 2 || this.isLet[i]) continue;
+        if (hash2(x, y, tick + 407) < 0.03) continue; // dead pixels
+        // body: sampled at the four quadrant centres, drawn in blocks
+        let mask = 0;
+        let nSpot = 0;
+        let nEdge = 0;
+        let nAny = 0;
+        for (let q = 0; q < 4; q += 1) {
+          const dc = q & 1;
+          const dr = q >> 1;
+          const X = (x - hx0 - shift) * 2 + dc + 0.5;
+          const Y = (y - hy0) * 4 + dr * 2 + 1;
+          const lab = koi(X, Y);
+          if (lab === 0 || lab === 4) continue;
+          nAny += 1;
+          mask |= 1 << q;
+          if (lab === 3) nSpot += 1;
+          else if (lab === 2) nEdge += 1;
+        }
+        const dim = (y + scan) % 3 === 0 ? 0.6 : 1; // rolling scanline
+        if (nAny > 0) {
+          if (mask === 0) continue;
+          const spot = nSpot * 2 >= nAny && nSpot > 0;
+          cChar[i] = QUAD[mask]!;
+          cFam[i] = (shift !== 0) !== spot ? PINK : CYAN;
+          // a see-through body: dim fill, bright outline, solid patches
+          cLvl[i] = (nEdge > 0 ? 0.84 : spot ? 0.7 : 0.36) * hum * dim;
+          continue;
+        }
+        // fins and tail: fine braille rays
+        let bits = 0;
+        for (let d = 0; d < 8; d += 1) {
+          const dr = d >> 1;
+          const dc = d & 1;
+          const X = (x - hx0 - shift) * 2 + dc;
+          const Y = (y - hy0) * 4 + dr;
+          if (koi(X, Y) === 4) bits |= BRAILLE_BIT[d]!;
+        }
+        if (bits === 0) continue;
+        cChar[i] = 0x2800 + bits;
+        cFam[i] = shift !== 0 ? PINK : CYAN;
+        cLvl[i] = 0.62 * hum * dim;
+      }
+    }
+    // the frame's corners and a caption under the fish
+    const corner = (x: number, y: number, ch: number) => {
+      const i = y * C + x;
+      if (layer[i]! >= 2 || this.isLet[i]) return;
+      cChar[i] = ch;
+      cFam[i] = CYAN;
+      cLvl[i] = 0.42 * hum;
+    };
+    corner(hx0, hy0, 0x250c);
+    corner(hx1 - 1, hy0, 0x2510);
+    corner(hx0, hy1 - 1, 0x2514);
+    corner(hx1 - 1, hy1 - 1, 0x2518);
+  }
+
+  /** The billboard's caption, drawn over the rain so it stays legible. */
+  private drawCaption() {
+    const { C, t, hx0, hx1, hy1, cChar, cFam, cLvl } = this;
+    const W = hx1 - hx0;
+    if (W < 8) return;
+    const tick = Math.floor(t * 15);
+    if (hash2(tick, 3, 404) < 0.035) return;
+    const cap = W >= 19 ? "NEO-KOI // 2077" : "2077";
+    const x0 = hx0 + ((W - cap.length) >> 1);
+    for (let k = 0; k < cap.length; k += 1) {
+      const x = x0 + k;
+      const i = (hy1 - 1) * C + x;
+      // The caption wins over buildings and frame edges, so it never loses letters.
+      if (cap[k] === " " || this.isLet[i]) continue;
+      if (hash2(k, tick, 410) < 0.03) continue;
+      cChar[i] = cap.charCodeAt(k);
+      cFam[i] = YEL;
+      cLvl[i] = 0.62 + 0.12 * noise2(t * 6, 0.5, 405);
+    }
+  }
+
+  /** Steam: puffs rising from the street vents, bent by the wind. */
+  private drawSteam(wind: number) {
+    const { C, R, t, cChar, cFam, cLvl, lAmt, lFam } = this;
+    const NP = 7;
+    for (let v = 0; v < this.nVent; v += 1) {
+      const vx = this.ventX[v]!;
+      const vy = this.ventY[v]!;
+      // the grate
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const x = vx + dx;
+        if (x < 0 || x >= C) continue;
+        const i = vy * C + x;
+        cChar[i] = c("=");
+        cFam[i] = ROAD;
+        cLvl[i] = 0.62;
+      }
+      const lean = wind * 6;
+      const xa = Math.floor(vx - 5 + Math.min(0, lean));
+      const xb = Math.ceil(vx + 5 + Math.max(0, lean));
+      for (let y = Math.max(0, vy - 9); y <= vy; y += 1) {
+        for (let x = Math.max(0, xa); x <= Math.min(C - 1, xb); x += 1) {
+          let d = 0;
+          for (let k = 0; k < NP; k += 1) {
+            let a = t * 0.3 + k / NP + v * 0.31;
+            a -= Math.floor(a);
+            const py = vy - 0.4 - a * 8;
+            const px = vx + (lean + 1.2 * Math.sin(t * 0.9 + k * 2.3 + v)) * a;
+            const r = 0.8 + a * 2.6;
+            const ex = (x + 0.5 - px) / r;
+            const ey = ((y + 0.5 - py) * 2) / r;
+            const q = 1 - (ex * ex + ey * ey);
+            if (q <= 0) continue;
+            const life = (1 - a) * Math.min(1, a * 10);
+            d += q * life * 1.1;
+          }
+          if (d < 0.12) continue;
+          const i = y * C + x;
+          if (y >= R) continue;
+          const th = bayer8(x, y) * 0.25;
+          cChar[i] =
+            d > 0.75 + th
+              ? SH2
+              : d > 0.4 + th
+                ? SH1
+                : d > 0.22 + th
+                  ? c(":")
+                  : c(".");
+          const a = lAmt[i]!;
+          cFam[i] = a > 0.1 ? lFam[i]! : RAIN;
+          cLvl[i] = 0.3 + Math.min(0.55, d * 0.45) + a * 0.5;
+        }
+      }
+    }
   }
 
   /** True when every float in the sim is finite (tests). */
@@ -1327,12 +1936,14 @@ const rainCity: SceneDef = {
   id: "rain",
   title: "Rain city",
   caption:
-    "A rainy city street at night: fogged towers and lit windows behind flickering neon signs, a streetlamp's cone catching the rain, and puddles on the road mirroring it all, with lightning now and then.",
+    "A rainy neon city at night: a megacorp arcology with a glowing crown over fogged towers, a holographic koi billboard, flying cars crossing the sky, vending machines and steaming vents on the street, puddles mirroring it all, and lightning now and then.",
   physics: [
     "Rain: gravity with linear drag toward terminal speed and a gusting wind, three depth layers",
     "Impacts throw 1–4 ballistic droplets; the road runs a damped 2D wave equation (c² 0.35, damping 0.975)",
     "Puddles mirror the street above, displaced by the ripple slopes",
     "Lightning: forking random walk, exponential flash (τ 0.16 s), thunder shake after a 0.5–1.8 s delay",
+    "Hologram: a koi swimming in place on a travelling body wave, drawn in quadrant blocks and braille with rolling scanlines",
+    "Feed glitch every 4.3 s: torn rows slip sideways with red and cyan ghosts",
   ],
   hint: "hover to hold an umbrella, press for lightning",
   colors: pal.colors,
@@ -1384,6 +1995,7 @@ const rainCity: SceneDef = {
       staticFrame(grid) {
         const s = new City(7);
         s.allowLightning = false;
+        s.allowGlitch = false;
         s.layout(grid.cols, grid.rows);
         s.prefill(params);
         for (let k = 0; k < 150; k += 1) s.step(params, null);
