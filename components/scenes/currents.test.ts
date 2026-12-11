@@ -51,8 +51,21 @@ describe("currents scene", () => {
     expect(text).toContain("125 bpm");
     expect(text).toContain("bar 1");
     expect(text).toContain("beat 1");
-    expect(text).toContain("currents");
     expect(text).toMatch(/lines \d+/);
+    // An homage to a look, not a cover: no title text in the art.
+    expect(text.toLowerCase()).not.toContain("currents");
+  });
+
+  it.each([
+    [160, 36],
+    [64, 36],
+  ])("fills every cell with a stripe or ball colour at %ix%i", (cols, rows) => {
+    const a = new AsciiGrid(cols, rows);
+    currents.create(defaultParams(currents)).staticFrame(a);
+    // No black gaps: every cell paints a background.
+    expect(Array.from(a.bgs).every((b) => b !== 0)).toBe(true);
+    // Violet and lilac bands, the chrome and the line all show up.
+    expect(new Set(a.bgs).size).toBeGreaterThan(8);
   });
 
   it("ignores the music clock in the static frame", () => {

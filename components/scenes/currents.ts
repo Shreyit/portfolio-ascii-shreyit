@@ -1,112 +1,96 @@
-// Currents: a chrome ball rolls up a sea of parallel lines that recede to
-// the horizon. Everything is drawn on a braille sub-pixel canvas (2×4 dots a
-// cell): the lines are projected polylines over a gently swelling terrain,
-// shoved aside around the ball by a smooth flow field; the ball is shaded
-// per dot from its normal (diffuse key light, sharp specular, a reflected
-// environment of sky, horizon band and the lit lines). The terrain pulses on
-// every beat at 125 bpm, locked to the music's audio clock when it plays.
+// Currents: a chrome ball resting in an op-art field of dense diagonal
+// stripes, violet and pale lilac, that turns liquid around and below it.
+// Everything is drawn on the braille sub-pixel grid (2×4 dots a cell): each
+// dot gets a colour, then each cell takes its most common colour as the
+// background and its next one as the braille dots, so the stripes are solid
+// bands with sub-cell edges. The stripe phase is domain-warped: straight
+// lines up-left, concentric rings near the ball, fingerprint swirls flowing
+// down and to the left. A red line runs in from the top-left edge to the
+// ball and leaves under it, orange then yellow, riding the ripples. Every
+// beat at 125 bpm (locked to the music's audio clock when it plays) sends a
+// ring out from the ball and brightens the field a touch.
 import type { AsciiGrid } from "@/components/ascii/engine/grid";
 import type { AsciiScene, PointerInput } from "@/components/ascii/engine/scene";
 import { BPM } from "@/lib/sound/groove";
-import { SceneColors, bayer8, clamp, pick } from "./kit";
+import { SceneColors, clamp, mixHex, smoothstep } from "./kit";
 import type { BeatClock, SceneDef, SceneParams } from "./types";
 
 const pal = new SceneColors();
-// Line field: deep violet → lilac → near white.
-const VIO = pal.ramp(
-  [
-    "#120b24",
-    "#251649",
-    "#3b2572",
-    "#573598",
-    "#7348b8",
-    "#9062d2",
-    "#ad84e4",
-    "#caa9f3",
-    "#e6d2fc",
-  ],
-  14,
-);
-// Lines caught in the ball's glow.
-const WARM = pal.ramp(
-  ["#2c1016", "#5a2219", "#923a1a", "#c9581e", "#ec832e", "#ffb45e", "#ffdca6"],
-  8,
-);
-const RED = pal.ramp(
-  ["#40101a", "#8a1424", "#cf1f33", "#ff4655", "#ff9a94"],
-  6,
-);
-// Chrome: blue-black steel → silver → white.
+/** Shade levels per stripe colour: 0..2 shadow, 3 base, 4..5 lit. */
+const LV = 6;
+const BASE_LV = 3;
+const shades = (hex: string, dark: string) => {
+  const out: number[] = [];
+  for (let l = 0; l < LV; l += 1) {
+    const c =
+      l < BASE_LV
+        ? mixHex(dark, hex, 0.12 + (0.88 * l) / BASE_LV)
+        : mixHex(hex, "#ffffff", (l - BASE_LV) * 0.13);
+    out.push(pal.add(c));
+  }
+  return out;
+};
+const VIO_DEEP = shades("#6b3fa0", "#140a22");
+const VIO = shades("#8f5bc8", "#170c28");
+const LILAC = shades("#e8d4f0", "#2a1838");
+/** Stripe classes in phase order: deep violet, lilac, violet, lilac. */
+const STRIPES = [VIO_DEEP, LILAC, VIO, LILAC] as const;
+// Chrome: near-black steel → silver → white.
 const STEEL = pal.ramp(
   [
-    "#0a0c15",
-    "#1b1f31",
-    "#2f354d",
-    "#4a5270",
-    "#6c7594",
-    "#929ab6",
-    "#bac0d6",
-    "#dfe2ef",
+    "#07060c",
+    "#1d1a29",
+    "#3a3650",
+    "#625e7c",
+    "#8f8ca6",
+    "#b9b7cc",
+    "#dcdbe8",
+    "#f4f3fa",
     "#ffffff",
   ],
-  14,
+  16,
 );
-// Reflections of the horizon band and the lines (lilac), of the glow (orange).
-const LILAC = pal.ramp(
-  ["#261a45", "#45317c", "#6c52b0", "#957ad6", "#bea7ef", "#e4d8ff", "#faf6ff"],
-  8,
+// The line: red-pink in, orange then yellow out.
+const LINE = pal.ramp(
+  ["#ff2a5f", "#ff3d48", "#ff6a2a", "#ff9a1e", "#ffc928", "#ffe866"],
+  10,
 );
-const ORANGE = pal.ramp(
-  ["#45190b", "#853513", "#c55c1d", "#ee8734", "#ffb468", "#ffe0b2"],
-  6,
-);
-// Cell backgrounds under the ball: a dim orange pool.
-const GLOW_BG = pal.ramp(
-  ["#0b0608", "#170a0a", "#24100b", "#33170d", "#45200f", "#572a11"],
-  6,
-);
-const HUD = pal.add("#857ea6");
-const HUD_HI = pal.add("#f1ebff");
-
-/**
- * Dot ranks: a cell shows the colour of its highest-ranked dot. Lines rank
- * 16..63 (violet < warm < red), the ball 64..111 by brightness first, so
- * the ball always covers lines and its brightest dot sets the cell colour.
- */
-const L_VIO = 16;
-const L_WARM = 32;
-const L_RED = 48;
-const BALL = 64;
-const RANK_COLOR = new Uint8Array(128);
-for (let l = 0; l < 16; l += 1) {
-  const v = l / 15;
-  RANK_COLOR[L_VIO + l] = pick(VIO, v);
-  RANK_COLOR[L_WARM + l] = pick(WARM, v);
-  RANK_COLOR[L_RED + l] = pick(RED, v);
-  RANK_COLOR[BALL + l * 3] = pick(ORANGE, v);
-  RANK_COLOR[BALL + l * 3 + 1] = pick(LILAC, v);
-  RANK_COLOR[BALL + l * 3 + 2] = pick(STEEL, v);
-}
-const level = (v: number) => (v <= 0 ? 0 : v >= 1 ? 15 : Math.floor(v * 15.99));
+const HUD = pal.add("#c9b6dc");
+const HUD_HI = pal.add("#ffffff");
+const HUD_BG = pal.add("#2a1a3c");
 
 /** Braille dot bits by (row * 2 + column) inside a cell. */
 const BITS = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
 
 const DT = 1 / 60;
-/** Ball distance from the camera, radius, camera height (world units). */
-const ZB = 5;
-const R = 0.36;
-const CAM_H = 1;
-const Z_FAR = 30;
-/** Mirror-space height of the horizon in the ball's reflection. */
-const HORIZON = 0.22;
-/** Spacing between lines and how far either side of the camera they run. */
-const SPACING = 0.16;
-const Z_COVER = 14;
-/** How far the pointer can steer the ball sideways. */
+/** Stripe angle from vertical; stripes run top-left down to the right. */
+const ANGLE = (32 * Math.PI) / 180;
+const DIR_X = Math.sin(ANGLE);
+const DIR_Y = Math.cos(ANGLE);
+/** Normal to the stripes (phase increases along it). */
+const NX = Math.cos(ANGLE);
+const NY = -Math.sin(ANGLE);
+/** How far the pointer can lean the ball sideways (lane units). */
 const LANE = 1.4;
-const TRAIL = 512;
-const MAX_RIPPLES = 4;
+const MAX_RIPPLES = 6;
+/** Seconds between hover ripples while the pointer moves. */
+const HOVER_GAP = 0.28;
+/** Liquid tuning: ripple fall-off away from the ball, ripple depth (stripe
+ *  periods), ripple wavenumber (per period: 2.6 periods a wave), flow
+ *  radius (ball radii), wobble depth (periods), eddy count and twist (rad). */
+const PROX_K = 0.35;
+const RIPPLE_A = 0.3;
+const KR_INV = (Math.PI * 2) / 2.6;
+const FLOW_A = 1.15;
+const WOBBLE_A = 0.45;
+const VORTICES = 8;
+const VORTEX_A = 1.9;
+
+/** Ball centre and radius in dots for a W×H dot canvas. */
+const layout = (W: number, H: number) => {
+  const r = Math.min(H * 0.25, W * 0.2);
+  return { x: W * 0.63, y: H * 0.43, r };
+};
 
 class Sim {
   cols = 0;
@@ -114,7 +98,9 @@ class Sim {
   W = 0;
   H = 0;
   t = 0;
+  /** Distance the field has flowed along the stripes (dots). */
   travel = 0;
+  /** Ball lean, in lane units (−LANE..LANE). */
   bx = 0;
   bvx = 0;
   /** Extra kick from a click, decaying. */
@@ -122,18 +108,25 @@ class Sim {
   wasDown = false;
   /** Current beat position (beats since bar 1, beat 1). */
   beat = 0;
-  trail = new Float32Array(TRAIL);
-  head = 0;
-  /** Ripples: world z, world x, age (s); age < 0 is unused. */
-  rip = new Float32Array(MAX_RIPPLES * 3).fill(-1);
+  /** Ripples: x, y (0..1 of the canvas), age (s), strength; age < 0 unused. */
+  rip = new Float32Array(MAX_RIPPLES * 4);
   ripNext = 0;
+  hoverWait = 0;
+  lastPx = -1;
+  lastPy = -1;
+  /** Palette index per dot, and whether a dot belongs to the line. */
   pix = new Uint8Array(0);
+  pri = new Uint8Array(0);
+  /** Stripe phase at cell corners. */
+  phase = new Float32Array(0);
   acc = 0;
   lines = 0;
+  /** Stripe period in dots. */
+  period = 10;
 
   constructor(cols: number, rows: number) {
     this.resize(cols, rows);
-    for (let k = 0; k < MAX_RIPPLES; k += 1) this.rip[k * 3 + 2] = -1;
+    for (let k = 0; k < MAX_RIPPLES; k += 1) this.rip[k * 4 + 2] = -1;
   }
 
   resize(cols: number, rows: number) {
@@ -142,47 +135,62 @@ class Sim {
     this.W = cols * 2;
     this.H = rows * 4;
     this.pix = new Uint8Array(this.W * this.H);
+    this.pri = new Uint8Array(this.W * this.H);
+    this.phase = new Float32Array((cols + 1) * (rows + 1));
+    // Dense: about 25 stripe pairs across a wide band, fewer on a phone.
+    this.period = clamp(this.W / 29, 9, 11);
+  }
+
+  ripple(x: number, y: number, strength: number) {
+    const k = this.ripNext;
+    this.ripNext = (k + 1) % MAX_RIPPLES;
+    this.rip[k * 4] = x;
+    this.rip[k * 4 + 1] = y;
+    this.rip[k * 4 + 2] = 0;
+    this.rip[k * 4 + 3] = strength;
   }
 
   step(p: SceneParams, pointer: PointerInput | null) {
     const speed = p.speed ?? 2.4;
     this.t += DT;
     const t = this.t;
-    const target =
-      pointer?.active === true
-        ? clamp((pointer.x / this.cols - 0.5) * 2.2, -1, 1) * LANE
-        : LANE * (0.5 * Math.sin(t * 0.23) + 0.18 * Math.sin(t * 0.61 + 1));
+    const on = pointer?.active === true;
+    // The ball rocks on its own and leans toward the pointer.
+    const target = on
+      ? clamp((pointer.x / this.cols - 0.5) * 2.2, -1, 1) * LANE
+      : LANE * (0.18 * Math.sin(t * 0.37) + 0.08 * Math.sin(t * 0.91 + 1));
     this.bvx += ((target - this.bx) * 10 - this.bvx * 5.5) * DT;
     this.bx += this.bvx * DT;
-    this.travel += speed * DT * (1 + 0.4 * this.kickExtra);
-    this.head = (this.head + 1) % TRAIL;
-    this.trail[this.head] = this.bx;
+    this.travel += speed * 2.2 * DT * (1 + 0.6 * this.kickExtra);
 
-    const down = pointer?.active === true && pointer.down === true;
+    // Hover stirs the liquid: a small ripple wherever the pointer moves.
+    this.hoverWait -= DT;
+    if (on && pointer.down !== true) {
+      const moved =
+        Math.abs(pointer.x - this.lastPx) + Math.abs(pointer.y - this.lastPy);
+      if (moved > 0.6 && this.hoverWait <= 0) {
+        this.ripple(pointer.x / this.cols, pointer.y / this.rows, 0.6);
+        this.hoverWait = HOVER_GAP;
+      }
+      this.lastPx = pointer.x;
+      this.lastPy = pointer.y;
+    }
+    const down = on && pointer.down === true;
     if (down && !this.wasDown) {
       this.kickExtra = 1;
-      const k = this.ripNext;
-      this.ripNext = (k + 1) % MAX_RIPPLES;
-      this.rip[k * 3] = ZB + this.travel;
-      this.rip[k * 3 + 1] = this.bx;
-      this.rip[k * 3 + 2] = 0;
+      const b = layout(this.W, this.H);
+      this.ripple(this.ballX(b.x, b.r) / this.W, b.y / this.H, 1.4);
     }
     this.wasDown = down;
     this.kickExtra *= Math.exp(-DT * 3.2);
     for (let k = 0; k < MAX_RIPPLES; k += 1) {
-      const a = this.rip[k * 3 + 2]!;
-      if (a >= 0) this.rip[k * 3 + 2] = a > 6 ? -1 : a + DT;
+      const a = this.rip[k * 4 + 2]!;
+      if (a >= 0) this.rip[k * 4 + 2] = a > 5 ? -1 : a + DT;
     }
   }
 
-  /** Ball x a given distance behind it (from the trail of past steps). */
-  trailX(behind: number, speed: number): number {
-    const steps = Math.min(TRAIL - 1, Math.max(0, behind / (speed * DT)));
-    const i = Math.floor(steps);
-    const f = steps - i;
-    const a = this.trail[(this.head - i + TRAIL) % TRAIL]!;
-    const b = this.trail[(this.head - i - 1 + TRAIL) % TRAIL]!;
-    return a + (b - a) * f;
+  ballX(x: number, r: number) {
+    return x + (this.bx / LANE) * r * 0.35;
   }
 
   /** Kick envelope: 1 + decaying pulse after each beat, bigger on bar one. */
@@ -194,166 +202,262 @@ class Sim {
     return 1 + (down ? 0.45 : 0.25) * env + 0.6 * this.kickExtra;
   }
 
-  /** Terrain height at world (x, zw), before the ball's displacement. */
-  height(x: number, zw: number, amp: number): number {
-    let h =
-      0.1 * Math.sin(0.55 * zw + 1.6 * Math.sin(0.4 * x + 0.17 * zw)) +
-      0.05 * Math.sin(1.1 * zw - 1.3 * x + 1.1) +
-      0.04 * Math.sin(0.9 * x + 2.3 + 0.3 * zw);
-    h *= amp;
-    for (let k = 0; k < MAX_RIPPLES; k += 1) {
-      const age = this.rip[k * 3 + 2]!;
-      if (age < 0) continue;
-      const d = Math.hypot(zw - this.rip[k * 3]!, x - this.rip[k * 3 + 1]!);
-      const u = d - 3.4 * age;
-      if (u < -2 || u > 2) continue;
-      h +=
-        0.16 *
-        Math.exp(-age * 1.1) *
-        Math.exp(-(u * u) / 0.35) *
-        Math.sin(u * 7);
-    }
-    return h;
-  }
-
-  plot(x: number, y: number, rank: number) {
-    const px = x | 0;
-    const py = y | 0;
-    if (px < 0 || py < 0 || px >= this.W || py >= this.H) return;
-    const i = py * this.W + px;
-    if (rank > this.pix[i]!) this.pix[i] = rank;
-  }
-
   draw(grid: AsciiGrid, p: SceneParams) {
-    const { W, H, cols, rows } = this;
-    const pix = this.pix;
-    pix.fill(0);
-    const speed = p.speed ?? 2.4;
+    const { W, H, cols, rows, pix, pri } = this;
+    pri.fill(0);
+    const swell = p.swell ?? 1;
     const push = p.push ?? 1;
     const kick = this.kick();
-    const amp = (p.swell ?? 1) * kick;
     const pulse = kick - 1; // 0 .. ~1
-
-    const horY = H * 0.2;
-    const groundY = H * 0.73;
-    const f = ((groundY - horY) * ZB) / CAM_H;
-    const camX = this.bx * 0.6;
-    const cxS = W / 2;
-    const proj = (x: number, z: number) => cxS + (f * (x - camX)) / z;
-    const projY = (y: number, z: number) => horY + (f * (CAM_H - y)) / z;
-
-    // Ball on the terrain, bobbing a little with the kick.
-    const hb = this.height(this.bx, ZB + this.travel, amp);
-    const ballY = R + hb + 0.05 * pulse;
-    const bcx = proj(this.bx, ZB);
-    const bcy = projY(ballY, ZB);
-    const br = (f * R) / ZB;
-    const glowY = projY(hb, ZB);
-
-    // --- the line field -------------------------------------------------
-    const zNear = Math.max(0.5, (f * CAM_H) / (H - horY + 40));
-    const xMax = (W / 2 / f) * Z_COVER;
-    const k0 = Math.floor((camX - xMax) / SPACING);
-    const k1 = Math.ceil((camX + xMax) / SPACING);
-    this.lines = k1 - k0 + 1;
-    const a2 = (1.3 * R * push) ** 2;
-    for (let k = k0; k <= k1; k += 1) {
-      const X = k * SPACING;
-      const dx0 = X - this.bx;
-      const side = dx0 > 0 || (dx0 === 0 && (k & 1) === 0) ? 1 : -1;
-      let prevX = 0;
-      let prevY = 0;
-      let has = false;
-      for (let z = zNear; z < Z_FAR; z *= 1.035) {
-        const zw = z + this.travel;
-        // Flow around the ball: lateral distance d → √(d² + a²·g), where g
-        // peaks at the ball and decays ahead (short) and behind (a wake).
-        const dz = z - ZB;
-        const g =
-          dz > 0
-            ? Math.exp(-((dz / (2.4 * R)) ** 2))
-            : Math.exp(-((dz / (4 * R)) ** 2));
-        const d = Math.sqrt(dx0 * dx0 + a2 * g);
-        const x = this.bx + side * d;
-        const open = Math.sqrt(a2 * g);
-        // The shoved lines pile up into a ridge hugging the ball.
-        const ridge =
-          g > 0.01
-            ? 0.5 * R * g * Math.exp(-(((d - open) / (0.55 * R)) ** 2))
-            : 0;
-        const h = this.height(x, zw, amp) + ridge * push;
-        const sx = proj(x, z);
-        const sy = projY(h, z);
-        if (has)
-          this.segment(
-            prevX,
-            prevY,
-            sx,
-            sy,
-            z,
-            x,
-            zw,
-            h,
-            amp,
-            pulse,
-            bcx,
-            glowY,
-            br,
-          );
-        prevX = sx;
-        prevY = sy;
-        has = true;
-      }
+    const P = this.period;
+    const t = this.t;
+    const L = layout(W, H);
+    const R = L.r;
+    // The ball rocks: a small sway and bob, more on the beat.
+    const bcx = this.ballX(L.x, R);
+    const bcy = L.y - pulse * R * 0.03;
+    const invR = 1 / R;
+    const invP = 1 / P;
+    // Stripes drift slowly sideways; the swirls are carried along the flow.
+    const drift = -t * 0.1;
+    const beatFrac = this.beat - Math.floor(this.beat);
+    // A ring leaves the ball on every beat (radius in ball radii).
+    const ringR = 1 + beatFrac * 4.5;
+    const ringA = P * 0.5 * (0.35 + pulse) * Math.exp(-beatFrac * 1.6) * swell;
+    const lit = pulse > 0.2 ? 1 : 0;
+    // Active ripples, unpacked into dot space.
+    const rx: number[] = [];
+    const ry: number[] = [];
+    const rr: number[] = [];
+    const ra: number[] = [];
+    for (let k = 0; k < MAX_RIPPLES; k += 1) {
+      const age = this.rip[k * 4 + 2]!;
+      if (age < 0) continue;
+      rx.push(this.rip[k * 4]! * W);
+      ry.push(this.rip[k * 4 + 1]! * H);
+      rr.push(age * R * 2.4);
+      ra.push(P * 0.4 * this.rip[k * 4 + 3]! * Math.exp(-age * 0.9) * push);
     }
-
-    // --- the red track: the ball's trail behind it, its heading ahead ----
-    let rx = 0;
-    let ry = 0;
-    for (let z = zNear; z < ZB + 16; z *= 1.03) {
-      const x = z < ZB ? this.trailX(ZB - z, speed) : this.bx;
-      const h = this.height(x, z + this.travel, amp);
-      const sx = proj(x, z);
-      const sy = projY(h, z);
-      if (z > zNear) {
-        const fade = z < ZB ? 1 : 1 - (z - ZB) / 16;
-        const rank = L_RED + level(fade * (0.7 + 0.3 * pulse));
-        this.line(rx, ry, sx, sy, rank, 0.3 + fade);
-        // Thicker close to the camera.
-        if (z < ZB - 0.3) this.line(rx + 1, ry, sx + 1, sy, rank - 2, 1);
-      }
-      rx = sx;
-      ry = sy;
+    const nr = rx.length;
+    const amp = swell * (0.9 + 0.2 * pulse);
+    // Vortices shed below the ball drift down and to the left, alternating
+    // in spin; each fades in and out over its trip so none pops.
+    const vx: number[] = [];
+    const vy: number[] = [];
+    const vs: number[] = [];
+    const va: number[] = [];
+    const flow = this.travel / (R * 9);
+    // Small eddies twist less, so the lines never shear finer than a dot.
+    const twist = VORTEX_A * amp * Math.min(1, R / (P * 3.3));
+    for (let k = 0; k < VORTICES; k += 1) {
+      const u = (k / VORTICES + flow) % 1;
+      const life = Math.sin(u * Math.PI);
+      // Two lanes of counter-rotating eddies, a vortex street.
+      const lane = k & 1;
+      const side = lane ? 1 : -1;
+      const top = bcy + R * 1.25;
+      vx.push(bcx - (bcx + R) * u + R * 0.3 * side);
+      vy.push(top + lane * (H - top) * 0.6 + R * 0.3 * u);
+      vs.push(R * (0.55 + 0.4 * u));
+      va.push(side * twist * life * (k % 3 === 2 ? 0.7 : 1));
     }
+    const a2 = (R * FLOW_A) ** 2;
+    const kw = (Math.PI * 2) / (P * 7);
 
-    // --- the chrome ball -------------------------------------------------
-    this.ball(bcx, bcy, br, pulse);
-
-    // --- compose cells ---------------------------------------------------
-    const gx0 = bcx / 2;
-    const gy0 = glowY / 4;
-    const grx = (br * 1.5) / 2;
-    const gry = (br * 0.4) / 4;
-    const glowK = 0.6 + 0.3 * pulse;
+    // --- the stripe field --------------------------------------------------
+    // The phase is smooth, so it is computed at cell corners only and
+    // interpolated across each cell's 2×4 dots.
+    const phaseAt = (x: number, y: number) => {
+      let px = x;
+      let py = y;
+      // Twirls: rotate the surface around each vortex by an angle that
+      // dies off with distance, curling the lines into fingerprints.
+      for (let k = 0; k < VORTICES; k += 1) {
+        const dx = px - vx[k]!;
+        const dy = py - vy[k]!;
+        const s = vs[k]!;
+        const d2 = (dx * dx + dy * dy) / (s * s);
+        if (d2 > 4) continue;
+        const th = va[k]! * Math.exp(-d2);
+        const c = Math.cos(th);
+        const sn = Math.sin(th);
+        px = vx[k]! + dx * c - dy * sn;
+        py = vy[k]! + dx * sn + dy * c;
+      }
+      const dxb = px - bcx;
+      const dyb = py - bcy;
+      const rd2 = dxb * dxb + dyb * dyb;
+      const rd = Math.sqrt(rd2);
+      const r = rd * invR;
+      // Downstream (below the ball, spreading left) the lines wobble.
+      const q = (dyb * 0.8 - dxb * 0.3) * invR;
+      const low =
+        q > 0 && dyb > 0
+          ? smoothstep(0, 1.8, q) * smoothstep(0, R * 1.2, dyb)
+          : 0;
+      // Ripples: the surface is pushed radially, rings running outward,
+      // strongest at the ball, plus the beat's ring.
+      const out = r > 1 ? r - 1 : 0;
+      const prox = Math.exp(-out * out * PROX_K);
+      const wet = prox > low ? prox : low;
+      let sw =
+        wet * P * RIPPLE_A * amp * Math.sin(rd * KR_INV * invP - t * 2.1);
+      const dr = r - ringR;
+      if (dr > -0.8 && dr < 0.8) sw += ringA * Math.cos(dr * 1.96) ** 2;
+      for (let k = 0; k < nr; k += 1) {
+        const ddx = x - rx[k]!;
+        const ddy = y - ry[k]!;
+        const u = Math.sqrt(ddx * ddx + ddy * ddy) - rr[k]!;
+        if (u > -24 && u < 24)
+          sw += ra[k]! * Math.exp(-(u * u) / 90) * Math.sin(u * 0.35);
+      }
+      // Coordinates along the flow (s) and across it (n), around the ball.
+      let s = dxb * DIR_X + dyb * DIR_Y;
+      let n = dxb * NX + dyb * NY;
+      if (rd > 0.01) {
+        const k = sw / rd;
+        s += k * (dxb * DIR_X + dyb * DIR_Y);
+        n += k * (dxb * NX + dyb * NY);
+      }
+      if (low > 0) {
+        n +=
+          low *
+          amp *
+          WOBBLE_A *
+          P *
+          (Math.sin(s * kw - t * 0.9 + n * 0.02) +
+            0.6 * Math.sin(s * kw * 2.3 + n * 0.05 + t * 0.6));
+      }
+      // Potential flow round a cylinder: streamlines ψ = n·(1 − a²/r²).
+      const rn2 = s * s + n * n;
+      const psi = rn2 > a2 ? n * (1 - a2 / rn2) : 0;
+      return (psi + bcy * NY + bcx * NX) * invP + drift;
+    };
+    const ph = this.phase;
+    const CW = cols + 1;
+    for (let cy = 0; cy <= rows; cy += 1)
+      for (let cx = 0; cx <= cols; cx += 1)
+        ph[cy * CW + cx] = phaseAt(cx * 2, cy * 4);
     for (let cy = 0; cy < rows; cy += 1) {
       for (let cx = 0; cx < cols; cx += 1) {
-        let bits = 0;
-        let best = 0;
-        const base = cy * 4 * W + cx * 2;
-        for (let d = 0; d < 8; d += 1) {
-          const r = pix[base + (d >> 1) * W + (d & 1)]!;
-          if (r) {
-            bits |= BITS[d]!;
-            if (r > best) best = r;
+        const p00 = ph[cy * CW + cx]!;
+        const p10 = ph[cy * CW + cx + 1]!;
+        const p01 = ph[(cy + 1) * CW + cx]!;
+        const p11 = ph[(cy + 1) * CW + cx + 1]!;
+        for (let dy = 0; dy < 4; dy += 1) {
+          const v = (dy + 0.5) / 4;
+          const a0 = p00 + (p01 - p00) * v;
+          const a1 = p10 + (p11 - p10) * v;
+          const row = (cy * 4 + dy) * W + cx * 2;
+          for (let dx = 0; dx < 2; dx += 1) {
+            const phase = a0 + (a1 - a0) * (dx * 0.5 + 0.25);
+            pix[row + dx] = STRIPES[Math.floor(phase * 2) & 3]![BASE_LV + lit]!;
           }
         }
-        const ex = (cx + 0.5 - gx0) / grx;
-        const ey = (cy + 0.5 - gy0) / gry;
-        const gv = Math.exp(-(ex * ex + ey * ey)) * glowK;
-        const bg = gv > 0.1 ? pick(GLOW_BG, gv) : 0;
+      }
+    }
+    this.lines = Math.round((Math.abs(W * NX) + Math.abs(H * NY)) * invP * 2);
+
+    // --- contact shadow ------------------------------------------------------
+    // A soft ellipse under the ball, black at its core.
+    const shy = bcy + R * 1.0;
+    const sy0 = Math.max(0, Math.floor(shy - R * 0.5));
+    const sy1 = Math.min(H - 1, Math.ceil(shy + R * 0.5));
+    const sx0 = Math.max(0, Math.floor(bcx - R * 1.5));
+    const sx1 = Math.min(W - 1, Math.ceil(bcx + R * 1.5));
+    for (let y = sy0; y <= sy1; y += 1) {
+      const ey = (y + 0.5 - shy) / (R * 0.3);
+      for (let x = sx0; x <= sx1; x += 1) {
+        const ex = (x + 0.5 - bcx - R * 0.1) / (R * 1.35);
+        const d = ex * ex + ey * ey;
+        if (d >= 1) continue;
+        const i = y * W + x;
+        pix[i] = d < 0.5 ? STEEL[0]! : this.darken(pix[i]!, 4);
+      }
+    }
+
+    // --- the line ------------------------------------------------------------
+    // In: from the top-left edge straight to the ball.
+    const inX0 = 0;
+    const inY0 = H * 0.17;
+    const ang = Math.atan2(bcy - inY0, bcx - inX0);
+    const thick = Math.max(2, P * 0.34);
+    this.line(
+      inX0,
+      inY0,
+      bcx - Math.cos(ang) * R * 0.2,
+      bcy - Math.sin(ang) * R * 0.2,
+      thick,
+      () => LINE[0]!,
+      0,
+      0,
+    );
+    // Out: from under the ball to the bottom right, riding the ripples.
+    const ox0 = bcx + R * 0.2;
+    const oy0 = bcy + R * 0.9;
+    const ox1 = W * 0.985;
+    const oy1 = H + 4;
+    const len = Math.hypot(ox1 - ox0, oy1 - oy0);
+    this.line(
+      ox0,
+      oy0,
+      ox1,
+      oy1,
+      thick,
+      (s) =>
+        LINE[Math.min(LINE.length - 1, 2 + Math.floor(s * (LINE.length - 2)))]!,
+      P * 0.7 * amp,
+      len,
+    );
+
+    // --- the chrome ball ---------------------------------------------------
+    this.ball(bcx, bcy, R, pulse);
+
+    // --- compose cells -----------------------------------------------------
+    const ids = [0, 0, 0, 0, 0, 0, 0, 0];
+    const cnt = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let cy = 0; cy < rows; cy += 1) {
+      for (let cx = 0; cx < cols; cx += 1) {
+        const base = cy * 4 * W + cx * 2;
+        let n = 0;
+        let lineIdx = 0;
+        for (let d = 0; d < 8; d += 1) {
+          const o = base + (d >> 1) * W + (d & 1);
+          const c = pix[o]!;
+          if (pri[o]) lineIdx = c;
+          let j = 0;
+          while (j < n && ids[j] !== c) j += 1;
+          if (j === n) {
+            ids[n] = c;
+            cnt[n] = 1;
+            n += 1;
+          } else cnt[j]! += 1;
+        }
+        let a = 0;
+        for (let j = 1; j < n; j += 1) if (cnt[j]! > cnt[a]!) a = j;
+        const bg = ids[a]!;
+        let fg = 0;
+        if (lineIdx && lineIdx !== bg) fg = lineIdx;
+        else {
+          let b = -1;
+          for (let j = 0; j < n; j += 1)
+            if (j !== a && (b < 0 || cnt[j]! > cnt[b]!)) b = j;
+          if (b >= 0) fg = ids[b]!;
+        }
+        let bits = 0;
+        // A lone dot of another colour is noise, not an edge: drop it.
+        if (fg && !lineIdx && n === 2 && cnt[a === 0 ? 1 : 0]! < 2) fg = 0;
+        if (fg) {
+          for (let d = 0; d < 8; d += 1) {
+            const o = base + (d >> 1) * W + (d & 1);
+            const c = pix[o]!;
+            if (c === fg || (c !== bg && !lineIdx)) bits |= BITS[d]!;
+          }
+        }
         grid.setCode(
           cy * cols + cx,
           bits ? 0x2800 + bits : 32,
-          bits ? RANK_COLOR[best]! : 0,
+          bits ? fg : 0,
           bg,
         );
       }
@@ -361,159 +465,155 @@ class Sim {
     this.hud(grid);
   }
 
-  /** One line segment between projected samples, with its brightness. */
-  segment(
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    z: number,
-    wx: number,
-    zw: number,
-    h: number,
-    amp: number,
-    pulse: number,
-    bcx: number,
-    glowY: number,
-    br: number,
-  ) {
-    const { W, H } = this;
-    if ((x0 < 0 && x1 < 0) || (x0 >= W && x1 >= W)) return;
-    if ((y0 < 0 && y1 < 0) || (y0 >= H && y1 >= H)) return;
-    // Depth fade, crests brighter, and slow bright pulses flowing toward us.
-    const depth = clamp(1 - (z - 4) / (Z_FAR - 4)) ** 1.6;
-    const crest = clamp(0.5 + h / (0.45 * Math.max(0.3, amp)));
-    const flow = Math.sin(zw * 0.9 - wx * 1.7 + this.t * 0.6);
-    const flash = flow > 0.85 ? (flow - 0.85) * 4 : 0;
-    const v = clamp(
-      depth * (0.32 + 0.5 * crest + flash * 0.5) * (0.85 + 0.35 * pulse),
-    );
-    const wxp = ((x0 + x1) / 2 - bcx) / (br * 2.4);
-    const wyp = ((y0 + y1) / 2 - glowY) / (br * 0.75);
-    const warm = Math.exp(-(wxp * wxp + wyp * wyp));
-    const rank =
-      warm > 0.3
-        ? L_WARM + level(clamp(v * 0.6 + warm * 0.6))
-        : L_VIO + level(v);
-    // Far away, dots thin out instead of merging into a solid sheet.
-    this.line(x0, y0, x1, y1, rank, 0.2 + 1.1 * depth);
+  /** A stripe colour `by` shades darker (other colours unchanged). */
+  darken(c: number, by: number): number {
+    for (const cls of STRIPES) {
+      const at = cls.indexOf(c);
+      if (at >= 0) return cls[Math.max(0, at - by)]!;
+    }
+    return c;
   }
 
-  /** DDA line; `keep` < 1 drops that share of dots by ordered dither. */
+  /**
+   * A thick line from (x0, y0) to (x1, y1). With `wave` > 0 it is pushed
+   * sideways by the liquid's ripples along its length `len`.
+   */
   line(
     x0: number,
     y0: number,
     x1: number,
     y1: number,
-    rank: number,
-    keep: number,
+    thick: number,
+    color: (s: number) => number,
+    wave: number,
+    len: number,
   ) {
-    const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
-    const sx = n ? (x1 - x0) / n : 0;
-    const sy = n ? (y1 - y0) / n : 0;
-    for (let i = 0; i <= n; i += 1) {
-      const px = x0 + sx * i;
-      const py = y0 + sy * i;
-      if (keep < 1 && keep < bayer8(px | 0, py | 0)) continue;
-      this.plot(px, py, rank);
+    const { W, H, pix, pri } = this;
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    const ux = (x1 - x0) / n;
+    const uy = (y1 - y0) / n;
+    const vx = -uy / Math.hypot(ux, uy);
+    const vy = ux / Math.hypot(ux, uy);
+    const h = thick / 2;
+    for (let k = 0; k <= n; k += 1) {
+      const s = k / n;
+      let off = 0;
+      if (wave > 0) {
+        const d = s * len;
+        off =
+          wave *
+          Math.min(1, s * 4) *
+          (Math.sin(d * 0.11 - this.t * 2.2) +
+            0.6 * Math.sin(d * 0.047 + 1.3 + this.t * 0.7));
+      }
+      const cxp = x0 + ux * k + vx * off;
+      const cyp = y0 + uy * k + vy * off;
+      const c = color(s);
+      for (let a = Math.floor(cxp - h); a <= Math.ceil(cxp + h); a += 1) {
+        for (let b = Math.floor(cyp - h); b <= Math.ceil(cyp + h); b += 1) {
+          if (a < 0 || b < 0 || a >= W || b >= H) continue;
+          const ex = a + 0.5 - cxp;
+          const ey = b + 0.5 - cyp;
+          if (ex * ex + ey * ey > h * h + 0.25) continue;
+          const i = b * W + a;
+          pix[i] = c;
+          pri[i] = 1;
+        }
+      }
     }
   }
 
-  /** The chrome sphere: reflection of sky, horizon and lines, plus a key light. */
+  /** The chrome sphere: a mirror of sky, a dark horizon and the stripes. */
   ball(cx: number, cy: number, r: number, pulse: number) {
-    const { W, H, pix } = this;
+    const { W, H, pix, pri } = this;
     const x0 = Math.max(0, Math.floor(cx - r));
     const x1 = Math.min(W - 1, Math.ceil(cx + r));
     const y0 = Math.max(0, Math.floor(cy - r));
     const y1 = Math.min(H - 1, Math.ceil(cy + r));
-    // Key light from the upper left, a little in front.
-    const lx = -0.5;
-    const ly = 0.62;
-    const lz = 0.6;
-    const ll = Math.hypot(lx, ly, lz);
-    const Lx = lx / ll;
-    const Ly = ly / ll;
-    const Lz = lz / ll;
-    const roll = this.bx * 0.8;
+    // Key light from the upper left, in front.
+    const ll = Math.hypot(-0.5, 0.6, 0.62);
+    const Lx = -0.5 / ll;
+    const Ly = 0.6 / ll;
+    const Lz = 0.62 / ll;
+    // The ball rolls a little: the reflection tilts and slides with it.
+    const tilt = this.bvx * 0.05 + Math.sin(this.t * 0.7) * 0.05;
+    const slide = this.bx * 0.6 + this.t * 0.15;
+    const n = STEEL.length;
+    const up = pulse > 0.3 ? 1 : 0;
     for (let py = y0; py <= y1; py += 1) {
       for (let px = x0; px <= x1; px += 1) {
         const nx = (px + 0.5 - cx) / r;
         const ny = -(py + 0.5 - cy) / r;
-        const rr = nx * nx + ny * ny;
-        if (rr >= 1) continue;
+        const q = nx * nx + ny * ny;
+        if (q >= 1) continue;
         const i = py * W + px;
-        pix[i] = 0;
-        const nz = Math.sqrt(1 - rr);
-        // Mirror direction of the view ray.
+        pri[i] = 0;
+        // A dark outline keeps the silhouette crisp.
+        if (q > 0.93) {
+          pix[i] = STEEL[2]!;
+          continue;
+        }
+        const nz = Math.sqrt(1 - q);
         const rx = 2 * nz * nx;
         const ry = 2 * nz * ny;
         const rz = 2 * nz * nz - 1;
-        let env: number;
-        let cls: number; // 0 orange, 1 lilac, 2 steel
-        // The horizon sits a little above the mirror's equator (the camera
-        // looks down at the ball), so it bends into an arc.
-        const above = ry - HORIZON;
-        if (above > 0) {
-          // Sky: brightest just over the horizon, deep toward the zenith.
-          const band = Math.exp(-above / 0.09);
-          env = 0.2 + 0.25 * (1 - above) + 0.75 * band;
-          cls = band > 0.4 ? 1 : 2;
-        } else {
-          // Ground: the line field, stripes converging toward the horizon.
-          const s = 1 / (HORIZON - ry + 0.05);
-          const u = rx * s * 1.6 + roll;
-          const c = Math.cos(u * Math.PI);
-          const c4 = c * c * c * c;
-          const stripe = c4 * c4;
-          const near = Math.min(1, -above * 3);
-          const under =
-            Math.exp(-((ry + 0.85) * (ry + 0.85)) / 0.08) *
-            (rz < 0.3 ? 1 : 0.5);
-          env =
-            0.05 +
-            0.75 * stripe * near +
-            0.5 * Math.exp(above / 0.05) +
-            0.8 * under;
-          cls = under > 0.3 ? 0 : 1;
-        }
-        // Fresnel: the rim mirrors more.
-        const fres = 0.75 + 0.25 * (1 - nz);
-        const dif = Math.max(0, nx * Lx + ny * Ly + nz * Lz);
+        // Hard specular highlight.
         let sp = Math.max(0, rx * Lx + ry * Ly + rz * Lz);
-        sp *= sp; // ^2
-        sp *= sp; // ^4
-        sp *= sp; // ^8
-        sp *= sp; // ^16
+        sp *= sp;
+        sp *= sp;
+        sp *= sp;
+        sp *= sp;
         sp *= sp; // ^32
-        const spec = sp * 1.8;
-        let b = env * fres * 0.85 + 0.16 * dif + spec + 0.08 * pulse;
-        if (spec > 0.25) cls = 2;
-        const rim = rr > 0.9;
-        if (rim) b = Math.max(b, 0.22);
-        if (!rim && b < bayer8(px, py) * 0.85 + 0.06) continue;
-        b = clamp(b);
-        pix[i] = BALL + level(b) * 3 + cls;
+        if (sp > 0.45) {
+          pix[i] = STEEL[n - 1]!;
+          continue;
+        }
+        // The reflected horizon: an arc just below the middle that bows
+        // down toward the rim, tipping as the ball rocks.
+        const hz = ny + 0.08 + 0.22 * nx * nx + tilt * nx;
+        let v: number;
+        if (hz > 0.07) {
+          // Sky: white just over the horizon, silver toward the top.
+          v = 0.97 - 0.4 * smoothstep(0.07, 1.3, hz) + sp * 0.6;
+          // Grazing rim on the sky side dims a little.
+          if (q > 0.8) v -= (q - 0.8) * 1.4;
+        } else if (hz > -0.07) {
+          // The dark band where the horizon reflects.
+          const u = hz / 0.07;
+          v = 0.02 + 0.08 * u * u;
+        } else {
+          // Ground: the stripe field squeezed toward the horizon and bent
+          // round the sphere.
+          const d = 1 / (0.05 - hz);
+          const ph = d * 0.45 + nx * d * 0.25 + slide;
+          const band = Math.floor(ph * 2) & 3;
+          const dim = (band & 1 ? 3 : 0) + (q < 0.6 ? 1 : 0);
+          pix[i] = STRIPES[band]![Math.min(LV - 1, dim + up)]!;
+          continue;
+        }
+        v = clamp(v + 0.04 * pulse);
+        pix[i] = STEEL[Math.min(n - 1, Math.round(v * (n - 1)))]!;
       }
     }
   }
 
   hud(grid: AsciiGrid) {
-    const { cols, rows } = this;
+    const { rows } = this;
     const n = Math.floor(this.beat);
     const bar = Math.floor(n / 4) + 1;
     const beat = (((n % 4) + 4) % 4) + 1;
     const hot = this.beat - n < 0.18;
     // Inside the band's feathered edges (the page fades over the top and
     // bottom fifth, and the caption sits over the lower edge).
-    const top = Math.round(rows * 0.22);
-    const bottom = Math.round(rows * 0.7);
-    let x = 2;
-    x = this.text(grid, x, top, `${BPM} bpm`, HUD);
-    x = this.text(grid, x + 2, top, `bar ${bar}`, HUD);
-    this.text(grid, x + 2, top, `beat ${beat}`, hot ? HUD_HI : HUD);
-    const tag = "currents";
-    this.text(grid, cols - 2 - tag.length, top, tag, HUD_HI);
-    this.text(grid, 2, bottom, `lines ${this.lines}`, HUD);
+    // A narrow band has no room beside the ball: the HUD goes low.
+    const top = Math.round(rows * (this.cols < 100 ? 0.66 : 0.22));
+    const bottom = Math.round(rows * (this.cols < 100 ? 0.72 : 0.7));
+    const hud = ` ${BPM} bpm  bar ${bar}  beat ${beat} `;
+    let x = this.cols < 100 ? 2 : this.cols - 2 - hud.length;
+    x = this.text(grid, x, top, ` ${BPM} bpm`, HUD);
+    x = this.text(grid, x, top, `  bar ${bar}`, HUD);
+    this.text(grid, x, top, `  beat ${beat} `, hot ? HUD_HI : HUD);
+    this.text(grid, 2, bottom, ` lines ${this.lines} `, HUD);
   }
 
   text(grid: AsciiGrid, x: number, y: number, s: string, color: number) {
@@ -522,7 +622,7 @@ class Sim {
     for (let k = 0; k < s.length; k += 1) {
       const cx = x + k;
       if (cx < 0 || cx >= cols) continue;
-      grid.setCode(y * cols + cx, s.charCodeAt(k), color, 0);
+      grid.setCode(y * cols + cx, s.charCodeAt(k), color, HUD_BG);
     }
     return x + s.length;
   }
@@ -575,29 +675,29 @@ const currents: SceneDef = {
   id: "currents",
   title: "Currents",
   caption:
-    "A chrome ball rolls up a sea of violet lines receding to the horizon, shoving them aside, with a red track behind it and an orange glow beneath; the lines pulse on every beat.",
+    "A chrome ball sits in a field of dense violet and lilac diagonal stripes that turn liquid around and below it, rippling into fingerprint swirls, with a red line running into the ball and an orange-yellow line leaving it; rings pulse out on every beat.",
   physics: [
-    "Lines are projected polylines over a swelling terrain: x' = f·(x − cam)/z, y' = horizon + f·(h_cam − y)/z.",
-    "Around the ball the lateral gap d becomes √(d² + a²·g(z)), g a short bow wave ahead and a long wake behind.",
-    "Chrome: mirror ray r = v − 2(v·n)n samples sky, horizon band and line field; plus n·l diffuse and (r·l)³² specular.",
-    "Kick envelope 1 + 0.25·e^(−3·beat) (stronger on bar one) scales the terrain, read from the music's audio clock.",
-    "Braille dots give 2×4 sub-pixels a cell; each cell takes its brightest dot's colour.",
+    "Stripes are bands of a phase field: φ = (p·n)/period, n the normal to a line 32° off vertical.",
+    "Domain warp: φ += m(p)·w(p − flow·t), m rising near the ball and downstream; near the ball φ bends toward |p − ball|, so the lines curl into rings.",
+    "Ripples (each beat, hover, click) add a travelling ring a·e^(−u²/σ²)·sin(ku) to φ, u the distance from its front.",
+    "Chrome: mirror ray r = v − 2(v·n)n picks sky, a dark horizon band or the stripes; plus a (r·l)⁶⁴ specular.",
+    "Braille cells: the most common dot colour becomes the cell background, the next the dots, so bands stay solid.",
   ],
-  hint: "hover to steer, click to kick",
+  hint: "hover to stir, click to kick",
   colors: pal.colors,
   fps: 30,
   clock,
   params: [
     {
       key: "speed",
-      label: "roll speed",
+      label: "flow speed",
       min: 0.5,
       max: 5,
       step: 0.1,
       value: 2.4,
     },
-    { key: "swell", label: "swell", min: 0, max: 2.5, step: 0.05, value: 1 },
-    { key: "push", label: "bow wave", min: 0, max: 2, step: 0.05, value: 1 },
+    { key: "swell", label: "swirl", min: 0, max: 2.5, step: 0.05, value: 1 },
+    { key: "push", label: "ripples", min: 0, max: 2, step: 0.05, value: 1 },
   ],
   create,
 };
