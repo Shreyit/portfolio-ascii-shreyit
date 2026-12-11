@@ -50,13 +50,20 @@ export function SqlView(props: SqlViewProps) {
     ? relatedTables(props.activeTable)
     : new Set<string>();
 
+  // The editor grows with its query (CSS field-sizing where supported; this
+  // row count is the fallback and the server-rendered height).
+  const lines = props.query.split("\n").length;
+  const rows = Math.min(Math.max(lines, 3), 12);
+
   return (
     <div className="sql">
-      <div className="sql-schema">
-        <p className="sql-label">schema · {TABLES.length} tables</p>
+      <div className="sql-picker">
+        <p className="sql-label sql-picker-label">
+          schema · {TABLES.length} tables
+        </p>
         <div className="sql-tables" role="list" aria-label="Database tables">
           {TABLES.map((table) => {
-            const rows = props.counts[table.name] ?? 0;
+            const count = props.counts[table.name] ?? 0;
             return (
               <div key={table.name} role="listitem" className="sql-table-item">
                 <button
@@ -71,40 +78,43 @@ export function SqlView(props: SqlViewProps) {
                   onFocus={on(() => props.onHoverTable?.(table.name))}
                   onBlur={on(() => props.onHoverTable?.(null))}
                 >
-                  <span className="sql-card-head">
-                    <span className="sql-card-name">{table.name}</span>
-                    <span className="sql-card-rows">
-                      {rows} row{rows === 1 ? "" : "s"}
-                    </span>
+                  <span className="sql-card-name">{table.name}</span>{" "}
+                  <span className="sql-card-rows">
+                    {count} row{count === 1 ? "" : "s"}
                   </span>
-                  <span className="sql-card-cols" aria-hidden="true">
-                    {table.columns.map((c) => (
-                      <span key={c.name} className="sql-col">
-                        <span className="sql-col-name">{c.name}</span>
-                        <span className="sql-col-type">{c.type}</span>
-                        <span className="sql-col-tag">
-                          {c.pk
-                            ? "PK"
-                            : c.ref
-                              ? `-> ${c.ref.split(".")[0]}`
-                              : ""}
-                        </span>
-                      </span>
-                    ))}
-                  </span>
-                  <span className="sql-card-desc">{table.description}</span>
                   <span className="visually-hidden">
-                    {`. Columns: ${table.columns.map((c) => c.name).join(", ")}. Load a query for this table.`}
+                    {`. ${table.description}. Columns: ${table.columns.map((c) => c.name).join(", ")}. Load a query for this table.`}
+                  </span>
+                  {/* Column peek on hover/focus: floats over the console, so
+                      it never pushes the layout around. */}
+                  <span className="sql-card-peek" aria-hidden="true">
+                    <span className="sql-card-desc">
+                      <span className="sql-card-name">{table.name}</span> ·{" "}
+                      {table.description}
+                    </span>
+                    <span className="sql-card-cols">
+                      {table.columns.map((c) => (
+                        <span key={c.name} className="sql-col">
+                          <span className="sql-col-name">{c.name}</span>
+                          <span className="sql-col-type">{c.type}</span>
+                          <span className="sql-col-tag">
+                            {c.pk
+                              ? "PK"
+                              : c.ref
+                                ? `-> ${c.ref.split(".")[0]}`
+                                : ""}
+                          </span>
+                        </span>
+                      ))}
+                    </span>
                   </span>
                 </button>
               </div>
             );
           })}
         </div>
-      </div>
 
-      <div className="sql-console">
-        <p className="sql-label">example queries</p>
+        <p className="sql-label sql-picker-label">example queries</p>
         <div className="sql-presets" aria-label="Example queries">
           {PRESETS.map((preset) => (
             <button
@@ -119,7 +129,9 @@ export function SqlView(props: SqlViewProps) {
             </button>
           ))}
         </div>
+      </div>
 
+      <div className="sql-console">
         <label
           htmlFor={`${props.headingId}-editor`}
           className="visually-hidden"
@@ -135,7 +147,7 @@ export function SqlView(props: SqlViewProps) {
             className="sql-editor"
             value={props.query}
             readOnly={!interactive}
-            rows={7}
+            rows={rows}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -150,33 +162,32 @@ export function SqlView(props: SqlViewProps) {
               }
             })}
           />
-        </div>
-
-        <div className="sql-actions">
-          <button
-            type="button"
-            className="sql-run"
-            data-pending={props.pending ?? false}
-            aria-busy={props.busy ?? false}
-            disabled={!interactive || props.busy}
-            onClick={props.onRun}
-          >
-            {props.busy ? "running…" : "run"}{" "}
-            <span className="sql-kbd" aria-hidden="true">
-              ⌘/ctrl ↵
+          <div className="sql-actions">
+            <button
+              type="button"
+              className="sql-run"
+              data-pending={props.pending ?? false}
+              aria-busy={props.busy ?? false}
+              disabled={!interactive || props.busy}
+              onClick={props.onRun}
+            >
+              {props.busy ? "running…" : "run"}{" "}
+              <span className="sql-kbd" aria-hidden="true">
+                ⌘/ctrl ↵
+              </span>
+            </button>
+            <button
+              type="button"
+              className="sql-reset"
+              disabled={!interactive || props.busy}
+              onClick={props.onReset}
+            >
+              reset db
+            </button>
+            <span className="sql-status" role="status" aria-live="polite">
+              {props.status}
             </span>
-          </button>
-          <button
-            type="button"
-            className="sql-reset"
-            disabled={!interactive || props.busy}
-            onClick={props.onReset}
-          >
-            reset db
-          </button>
-          <span className="sql-status" role="status" aria-live="polite">
-            {props.status}
-          </span>
+          </div>
         </div>
 
         {props.error && (
