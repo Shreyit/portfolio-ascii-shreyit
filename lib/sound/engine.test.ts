@@ -178,6 +178,26 @@ describe("sound engine", () => {
     now.mockRestore();
   });
 
+  it("layers a keystroke (click, body, case, release) and adds a stabiliser rattle to the big keys", () => {
+    vi.useFakeTimers();
+    const now = vi.spyOn(performance, "now");
+    const engine = createSoundEngine();
+    engine.unlock();
+    const ctx = lastCtx();
+    now.mockReturnValue(1000);
+    let before = ctx.created;
+    engine.sfx("thock");
+    const key = ctx.created - before;
+    now.mockReturnValue(2000);
+    before = ctx.created;
+    engine.sfx("thock-space");
+    const space = ctx.created - before;
+    // Five layers, each at least a source and a gain.
+    expect(key).toBeGreaterThanOrEqual(10);
+    expect(space).toBeGreaterThan(key);
+    now.mockRestore();
+  });
+
   it("is silent while disabled and resumes when enabled", () => {
     vi.useFakeTimers();
     const engine = createSoundEngine();

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AsciiGrid } from "@/components/ascii/engine/grid";
+import { FairyLights, Lamp, Shelves, StickyNote } from "./DeskDecor";
 import { DeskIsland } from "./DeskIsland";
 import { KEYBOARD } from "./keyboard-layout";
 import { TrainIsland } from "./TrainIsland";
@@ -145,43 +146,17 @@ function LuggageTag() {
 }
 
 /**
- * The fold-down table under the window: a laminate top with its edge and
- * hinge brackets, a desk setup (monitor, keyboard, mouse) whose screen runs
- * one floating Hyprland-style terminal window (with a slim bar above it)
- * with the live terminal in it, and the ticket, clock and a pour-over
- * brewing coffee around it. All of it is decoration except what is in the window.
+ * The desk under the window: fairy lights strung along the carriage wall,
+ * book shelves either side of a monitor, and a table top in front with its
+ * edge and hinge brackets. The monitor's screen runs one floating
+ * Hyprland-style terminal window (with a slim bar above it) with the live
+ * terminal in it. All of it is decoration except what is in the window.
  */
 function Table({ screen }: { screen: ReactNode }) {
   return (
     <div className="train-table">
-      <div className="train-table-top">
-        <div className="train-props train-props--left" aria-hidden="true">
-          <pre className="train-ticket">
-            {[
-              "+--------------------+-----+",
-              "| ADMIT ONE  · DUSK  : S3  |",
-              "| MUM --> ANYWHERE   : 42  |",
-              "| ||| || |||| | |||| : ### |",
-              "+--------------------+-----+",
-            ].join("\n")}
-          </pre>
-          <pre className="train-clock">
-            {"[ 18"}
-            <span className="train-colon">:</span>
-            {"42 "}
-            <span className="train-spin">
-              <span>{"|/-\\"}</span>
-            </span>
-            {" ]"}
-          </pre>
-        </div>
-
-        <Desk screen={screen} />
-
-        <div className="train-props train-props--right" aria-hidden="true">
-          <Brew />
-        </div>
-      </div>
+      <FairyLights />
+      <Desk screen={screen} />
       <div className="train-table-edge" aria-hidden="true">
         <span className="train-table-bracket" />
         <span className="train-table-bracket" />
@@ -191,28 +166,46 @@ function Table({ screen }: { screen: ReactNode }) {
 }
 
 /**
- * The desk on the table: an external monitor on a slim stand, with a soft
- * bias light on the wall behind it, its screen running the Hyprland desktop
- * with the live terminal; in front, a 75% mechanical keyboard in Rosé Pine
- * Moon caps and a mouse on a small pad, laid flat in perspective. The keys
- * are addressed by KeyboardEvent.code (data-key) so DeskIsland can press
- * them as the visitor types. Everything but the window is aria-hidden.
+ * The desk: on the wall, a soft bias light behind the monitor and shelves
+ * either side; the monitor on a slim stand, a sticky note on its bezel,
+ * its screen running the Hyprland desktop with the live terminal; on the
+ * table, a 75% mechanical keyboard in Rosé Pine Moon caps and a mouse on a
+ * small pad, laid flat in perspective, between a lamp with the train
+ * ticket and a pour-over brewing coffee. The keys are addressed by
+ * KeyboardEvent.code (data-key) so DeskIsland can press them as the
+ * visitor types. Everything but the window is aria-hidden.
  */
 function Desk({ screen }: { screen: ReactNode }) {
   return (
     <div className="desk" data-desk>
       <span className="desk-bias" aria-hidden="true" />
+      <span className="desk-surface" aria-hidden="true" />
+      <Shelves side="left" />
       <div className="monitor">
         <div className="monitor-panel">
           <div className="monitor-screen">
             <HyprWindow screen={screen} />
           </div>
           <span className="monitor-led" aria-hidden="true" />
+          <StickyNote />
         </div>
         <div className="monitor-stand" aria-hidden="true">
           <span className="monitor-neck" />
           <span className="monitor-foot" />
         </div>
+      </div>
+      <Shelves side="right" />
+      <div className="train-props train-props--left" aria-hidden="true">
+        <Lamp />
+        <pre className="train-ticket">
+          {[
+            "+--------------------+-----+",
+            "| ADMIT ONE  · DUSK  : S3  |",
+            "| MUM --> ANYWHERE   : 42  |",
+            "| ||| || |||| | |||| : ### |",
+            "+--------------------+-----+",
+          ].join("\n")}
+        </pre>
       </div>
       <div className="desk-front" aria-hidden="true">
         <div className="desk-plane">
@@ -223,6 +216,9 @@ function Desk({ screen }: { screen: ReactNode }) {
             </span>
           </div>
         </div>
+      </div>
+      <div className="train-props train-props--right" aria-hidden="true">
+        <Brew />
       </div>
       <DeskIsland />
     </div>
@@ -296,6 +292,7 @@ function Brew() {
   return (
     <div className="train-brew">
       <pre className="train-coffee">
+        <span className="train-coaster" />
         <span className="train-drip">
           <i>&apos;</i>
           <i>.</i>
@@ -312,7 +309,6 @@ function Brew() {
           "   \\___/",
           "    |_|",
           "",
-          "",
           " .-------.",
           " |~~~~~~~|_",
           " |       | )",
@@ -322,7 +318,7 @@ function Brew() {
       </pre>
       <pre className="train-brewlog">
         <span className="train-brewlog-cmd">$ brew install coffee</span>
-        {"\n==> Pouring\n    coffee--1.0.bottle.tar.gz\n"}
+        {"\n==> Pouring coffee-1.0\n"}
         <span className="train-bar">
           <span>{"#".repeat(20)}</span>
         </span>{" "}

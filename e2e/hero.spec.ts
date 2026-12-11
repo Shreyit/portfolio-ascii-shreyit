@@ -85,10 +85,20 @@ test("the terminal runs in one floating window on the monitor's screen, not in a
     ".monitor-stand",
     ".monitor-led",
     ".desk-front",
+    ".fairy",
+    ".shelves--left",
+    ".shelves--right",
+    ".sticky",
   ]) {
     await expect(page.locator(part)).toHaveAttribute("aria-hidden", "true");
   }
   await expect(page.locator(".desk-front .kb [data-key]")).toHaveCount(82);
+  // A cosy desk: shelves of real-titled books either side, fairy lights.
+  await expect(page.locator(".train-table .shelves .book")).not.toHaveCount(0);
+  await expect(
+    page.locator(".shelves .book-title", { hasText: "Statistics" }),
+  ).toHaveCount(1);
+  await expect(page.locator(".fairy .fairy-bulb")).not.toHaveCount(0);
 });
 
 test("the neofetch banner is drawn art with its name as text", async ({
