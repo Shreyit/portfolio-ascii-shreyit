@@ -214,12 +214,12 @@ describe("easter eggs", () => {
     expect(allLinks(run("sudo").lines)).toContain("#contact");
   });
 
-  it("coffee prints a four-line cup and the chai line", () => {
+  it("coffee prints a four-line cup and the brew line", () => {
     const lines = run("coffee").lines;
     expect(lines.length).toBe(5);
     expect(text(lines)).toContain("┌─────┐");
     expect(text(lines)).toContain(
-      "brewing... ☕ fieldwork runs on chai, actually.",
+      "brewing... ☕ brew install coffee: done. fieldwork runs on it.",
     );
   });
 
@@ -241,5 +241,21 @@ describe("easter eggs", () => {
     expect(text(run("help").lines)).not.toMatch(
       /\b(sudo|coffee|matrix|hire)\b/,
     );
+  });
+
+  it("neofetch keys and section names run as commands", () => {
+    for (const word of [
+      "user",
+      "degree",
+      "school",
+      "college",
+      "focus",
+      "projects",
+      "fieldwork",
+      "stack",
+    ]) {
+      expect(text(run(word).lines)).not.toContain("command not found");
+    }
+    expect(text(run("user").lines)).toContain(profile.name);
   });
 });

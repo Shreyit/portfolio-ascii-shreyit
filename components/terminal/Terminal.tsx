@@ -246,7 +246,9 @@ function Lines({
                   <button
                     key={j}
                     type="button"
-                    className="t-cmd"
+                    className={
+                      segment.tone ? `t-cmd t-${segment.tone}` : "t-cmd"
+                    }
                     onClick={(event) => {
                       event.stopPropagation();
                       onRun(command);

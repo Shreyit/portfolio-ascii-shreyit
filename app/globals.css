@@ -424,6 +424,10 @@ body {
   color: var(--error);
 }
 
+.t-cmd.t-key {
+  text-decoration: none;
+}
+
 .t-link {
   color: var(--accent);
   text-underline-offset: 2px;
@@ -1989,6 +1993,18 @@ button:disabled {
 
 .hypr-win .t-link {
   color: var(--rp-rose);
+}
+
+/* neofetch labels: runnable, but styled as labels (iris, no underline). */
+.hypr-win .t-cmd.t-key {
+  color: var(--rp-iris);
+  text-decoration: none;
+}
+
+.hypr-win .t-cmd.t-key:hover,
+.hypr-win .t-cmd.t-key:focus-visible {
+  color: var(--rp-gold);
+  text-decoration: underline;
 }
 
 .hypr-win .t-banner {
