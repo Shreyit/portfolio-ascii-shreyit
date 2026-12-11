@@ -312,11 +312,13 @@ body {
 
 /* Terminal ------------------------------------------------------------- */
 
+/* Runs full-screen on the hero laptop (.laptop-screen): no card of its own,
+   it fills the screen and scrolls inside. */
 .terminal {
-  margin-block: var(--space-8);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
   font-size: var(--text-sm);
   line-height: 1.55;
   overflow: hidden;
@@ -324,10 +326,12 @@ body {
 
 .terminal-bar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
+  padding: 0.3rem var(--space-3);
   border-bottom: 1px solid var(--border);
+  background: rgb(255 255 255 / 0.03);
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -344,7 +348,8 @@ body {
 }
 
 .terminal-body {
-  max-height: min(65vh, 34rem);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: auto;
   padding: var(--space-4);
@@ -364,7 +369,8 @@ body {
   overflow-wrap: normal;
   min-height: 0;
   line-height: 1.08;
-  font-size: clamp(0.5rem, 2.25vw, 0.875rem);
+  /* 53 columns fill at most ~92% of the screen's width. */
+  font-size: clamp(0.4rem, 2.9cqi, 0.875rem);
 }
 
 .t-banner {
@@ -399,10 +405,6 @@ body {
 
 .terminal-input:focus-visible {
   outline: none;
-}
-
-.terminal:focus-within {
-  border-color: var(--accent);
 }
 
 .t-prompt {
@@ -1624,27 +1626,297 @@ button:disabled {
   }
 }
 
-/* The sill: ticket, chai, clock. */
-.train-sill {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-6);
-  padding: var(--space-3) var(--space-2) 0;
-  border-top: 2px solid var(--frame);
+/* The fold-down table: a laminate top lit from the window, a thick front
+   edge with a metal trim, and two hinge brackets under it. The laptop sits
+   in the middle; ticket, clock and chai sit around it. */
+.train-table {
+  --table: #3a2c3c;
+  --table-far: #2a2030;
+  --table-edge: #1c1520;
+  --table-trim: #8a7a8e;
+  position: relative;
+  margin-top: var(--space-2);
+  margin-inline: calc(-1 * clamp(var(--space-1), 1vw, var(--space-4)));
+}
+
+.train-table-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42rem) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  border-radius: 10px 10px 0 0;
+  background:
+    radial-gradient(
+      ellipse 60% 90% at 50% 0%,
+      color-mix(in srgb, var(--rim) 10%, transparent),
+      transparent 70%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 3px,
+      rgb(255 255 255 / 0.012) 3px 4px
+    ),
+    linear-gradient(180deg, var(--table-far), var(--table) 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
   color: var(--hud);
   font-size: 0.6875rem;
   line-height: 1.2;
 }
 
-.train-sill pre {
+.train-table-edge {
+  position: relative;
+  height: 14px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(
+    180deg,
+    var(--table-trim) 0 1px,
+    color-mix(in srgb, var(--table-edge) 70%, var(--table)) 1px,
+    var(--table-edge)
+  );
+  box-shadow: 0 10px 18px rgb(var(--shade) / calc(0.45 * var(--shade-k)));
+}
+
+/* Folding brackets: a metal plate on the wall and a strut up to the table. */
+.train-table-bracket {
+  position: absolute;
+  top: 100%;
+  left: 14%;
+  width: 34px;
+  height: 26px;
+  background: linear-gradient(
+    90deg,
+    var(--table-trim),
+    color-mix(in srgb, var(--table-trim) 45%, var(--table-edge))
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 18%, 22% 100%, 0 100%);
+  opacity: 0.8;
+}
+
+.train-table-bracket + .train-table-bracket {
+  left: auto;
+  right: 14%;
+  scale: -1 1;
+}
+
+.train-props {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-4);
+  align-content: end;
+  /* Further back on the table, level with the hinge, clear of the deck. */
+  padding-bottom: 8.75rem;
+}
+
+.train-props--left {
+  justify-items: end;
+}
+
+.train-props--right {
+  justify-items: start;
+}
+
+/* Not enough table for props on both sides: the laptop moves left and the
+   props gather on its right. */
+@media (min-width: 40.0625rem) and (max-width: 75rem) {
+  .train-table-top {
+    grid-template-columns: minmax(0, 40rem) auto;
+    grid-template-rows: 1fr auto;
+    grid-template-areas:
+      "laptop left"
+      "laptop right";
+    justify-content: center;
+    align-items: end;
+  }
+
+  .laptop {
+    grid-area: laptop;
+  }
+
+  .train-props--left {
+    grid-area: left;
+    justify-items: start;
+  }
+
+  .train-props--right {
+    grid-area: right;
+  }
+}
+
+:where(.train-props) pre {
   margin: 0;
   font: inherit;
 }
 
+/* The laptop ----------------------------------------------------------- */
+
+/* A dark laptop, front-on: the lid is a flat bezel so the terminal stays
+   crisp; only the keyboard deck tilts back in perspective. The screen
+   keeps the night palette in both themes. */
+.laptop {
+  --lid: #1b1a20;
+  --lid-hi: #2c2a33;
+  --deck: #2a2830;
+  --deck-hi: #3b3943;
+  --cap: #141318;
+  --cap-ink: #8d8a99;
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.laptop-lid {
+  position: relative;
+  padding: 18px 14px 14px;
+  border-radius: 16px 16px 6px 6px;
+  background: linear-gradient(180deg, var(--lid-hi), var(--lid) 30%);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    inset 0 0 0 1px rgb(255 255 255 / 0.03),
+    0 -6px 60px var(--glow);
+}
+
+.laptop-cam {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3a4a5e, #07080c 60%);
+  box-shadow: 0 0 0 1.5px #0d0c11;
+}
+
+.laptop-screen {
+  --bg: #06070b;
+  --fg: #ecebe4;
+  --muted: #8f93a3;
+  --accent: #5ee0c8;
+  --border: #1f2330;
+  --surface: #0f1118;
+  --error: #ff7a66;
+  --spectrum-1: #22a9c4;
+  --spectrum-4: #ff8a5c;
+  container-type: inline-size;
+  height: clamp(18rem, 52vh, 26rem);
+  overflow: hidden;
+  border-radius: 4px;
+  color: var(--fg);
+  background:
+    radial-gradient(
+      ellipse 90% 70% at 50% 0%,
+      color-mix(in srgb, var(--spectrum-1) 9%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      transparent 60%,
+      color-mix(in srgb, var(--spectrum-4) 6%, transparent)
+    ),
+    #07080d;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.8),
+    inset 0 0 40px rgb(0 0 0 / 0.6);
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+/* Focused: the screen brightens a little at its edges. */
+.laptop-screen:focus-within {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    inset 0 0 40px rgb(0 0 0 / 0.5),
+    0 0 24px var(--glow);
+}
+
+/* The base: a thin hinge, then the deck tilted away in perspective, then
+   the front lip with its thumb notch. */
+.laptop-base {
+  position: relative;
+  height: 8.75rem;
+  margin-inline: -1%;
+  perspective: 1600px;
+  perspective-origin: 50% -40%;
+}
+
+.laptop-base::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 9%;
+  right: 9%;
+  height: 5px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(180deg, #0b0a0e, #24222a);
+}
+
+.laptop-deck {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  height: 15rem;
+  padding: 16px 5% 14px;
+  border-radius: 6px 6px 14px 14px;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, var(--glow), transparent 70%),
+    linear-gradient(180deg, var(--deck), var(--deck-hi));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    0 6px 0 #121116,
+    0 6px 0 1px rgb(0 0 0 / 0.5);
+  transform-origin: 50% 0;
+  transform: rotateX(60deg);
+}
+
+.laptop-keys {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+}
+
+.laptop-row {
+  display: flex;
+  gap: 5px;
+}
+
+.laptop-key {
+  display: grid;
+  place-items: center;
+  flex-basis: 0;
+  min-width: 0;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--cap);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(0 0 0 / 0.35);
+  color: var(--cap-ink);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.laptop-pad {
+  width: 38%;
+  height: 4.5rem;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.04), transparent);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    inset 0 2px 0 rgb(0 0 0 / 0.3);
+}
+
 .train-ticket {
   padding: 0 0.25ch;
+  font-size: 0.625rem;
   color: #f0dcb4;
   background: rgb(240 220 180 / 0.06);
   rotate: -1.5deg;
@@ -1759,8 +2031,50 @@ button:disabled {
     display: none;
   }
 
-  .train-sill {
-    justify-content: center;
+  /* The laptop takes the table; the props stay in the bag. */
+  .train-table-top {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4) var(--space-2) var(--space-3);
+  }
+
+  .train-props {
+    display: none;
+  }
+
+  .laptop-lid {
+    padding: 14px 8px 8px;
+    border-radius: 12px 12px 4px 4px;
+  }
+
+  .laptop-screen {
+    height: 22rem;
+  }
+
+  .laptop-screen .terminal {
+    font-size: 0.8125rem;
+  }
+
+  .laptop-screen .terminal-body {
+    padding: var(--space-3);
+  }
+
+  .laptop-base {
+    margin-inline: 3%;
+  }
+
+  .laptop-deck {
+    gap: 6px;
+    padding-inline: 4%;
+  }
+
+  .laptop-keys,
+  .laptop-row {
+    gap: 3px;
+  }
+
+  .laptop-key {
+    height: 16px;
+    font-size: 0;
   }
 }
 
@@ -2106,7 +2420,6 @@ main h2 {
 }
 
 .glass,
-.terminal,
 .lab-section,
 .spot {
   background: var(--acrylic-sheen), var(--acrylic-grain), var(--acrylic-tint);
@@ -2116,23 +2429,7 @@ main h2 {
     inset 0 0 0 1px rgb(255 255 255 / 0.025);
 }
 
-/* Terminal: the same acrylic with a diagonal wash, violet at the top-left
-   to a warm hint at the bottom-right, like the project cards. */
-.terminal {
-  border-color: color-mix(in srgb, var(--border) 70%, rgb(255 255 255 / 0.12));
-  background:
-    linear-gradient(
-      150deg,
-      color-mix(in srgb, var(--spectrum-1) 14%, transparent),
-      transparent 40%,
-      transparent 65%,
-      color-mix(in srgb, var(--spectrum-4) 9%, transparent)
-    ),
-    var(--acrylic-grain), var(--acrylic-tint);
-}
-
 /* Inner surfaces sit on the acrylic, so they stay translucent. */
-.terminal-bar,
 .sql-card,
 .sql-editor-wrap,
 .sql-result,
@@ -3766,6 +4063,14 @@ html {
   --hud: #4a3a30;
   --hud-dim: #8a7563;
   --hud-hot: #b4532a;
+}
+
+/* A pale oak laminate; the laptop and its screen stay dark. */
+:root[data-theme="light"] .train-table {
+  --table: #c9ad86;
+  --table-far: #b89a72;
+  --table-edge: #7d5f43;
+  --table-trim: #a89a8a;
 }
 
 :root[data-theme="light"] .train-ticket {

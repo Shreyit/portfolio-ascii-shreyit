@@ -65,9 +65,8 @@ export default function Home() {
             </p>
           </>
         }
+        screen={<Terminal data={terminalData} intro={intro} />}
       />
-
-      <Terminal data={terminalData} intro={intro} />
 
       <SceneInterlude id="lighthouse" />
 
