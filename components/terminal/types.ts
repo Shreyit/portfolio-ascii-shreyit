@@ -17,6 +17,8 @@ export interface Segment {
   tone?: Tone;
   href?: string;
   cmd?: string;
+  /** What assistive tech reads for drawn text (the block-letter banner). */
+  alt?: string;
 }
 
 export type Line = Segment[];

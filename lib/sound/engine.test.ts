@@ -152,6 +152,32 @@ describe("sound engine", () => {
     }
   });
 
+  it("thocks for every fast keystroke, up to ~25 a second", () => {
+    vi.useFakeTimers();
+    const now = vi.spyOn(performance, "now");
+    const engine = createSoundEngine();
+    engine.unlock();
+    const ctx = lastCtx();
+    now.mockReturnValue(1000);
+    let before = ctx.created;
+    engine.sfx("thock");
+    expect(ctx.created).toBeGreaterThan(before);
+    // 50 ms later (20 keys a second) still sounds; a click would not.
+    now.mockReturnValue(1050);
+    before = ctx.created;
+    engine.sfx("thock");
+    expect(ctx.created).toBeGreaterThan(before);
+    // 10 ms later is a double fire: dropped.
+    now.mockReturnValue(1060);
+    before = ctx.created;
+    engine.sfx("thock");
+    expect(ctx.created).toBe(before);
+    before = ctx.created;
+    engine.sfx("thock-space");
+    expect(ctx.created).toBeGreaterThan(before);
+    now.mockRestore();
+  });
+
   it("is silent while disabled and resumes when enabled", () => {
     vi.useFakeTimers();
     const engine = createSoundEngine();

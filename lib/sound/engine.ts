@@ -32,7 +32,9 @@ export type Sfx =
   | "riffle"
   | "deal"
   | "flip"
-  | "pulse";
+  | "pulse"
+  | "thock"
+  | "thock-space";
 
 export interface SfxOptions {
   /** Stereo position, -1 (left) .. 1 (right). */
@@ -130,11 +132,18 @@ const SFX_TAIL_S: Record<Sfx, number> = {
   deal: 0.25,
   flip: 0.35,
   pulse: 1.4,
+  thock: 0.15,
+  "thock-space": 0.2,
 };
 /** setTargetAtTime reaches ~95% after three time constants: a ~0.8 s fade. */
 const FADE_TAU = 0.8 / 3;
 const IDLE_STOP_S = 10;
 const SFX_MIN_GAP_MS = 1000 / 12;
+/** Fast typing runs past 12 keys a second; keystrokes get more room. */
+const SFX_GAP_MS: Partial<Record<Sfx, number>> = {
+  thock: 1000 / 25,
+  "thock-space": 1000 / 25,
+};
 const TICK_MS = 100;
 const LOOKAHEAD_S = 0.25;
 const NOISE_S = 3;
@@ -342,7 +351,8 @@ class WebSoundEngine implements SoundEngine {
     const master = this.master;
     if (!this.on || !ctx || !master) return;
     const now = performance.now();
-    if (now - (this.lastSfx.get(kind) ?? -Infinity) < SFX_MIN_GAP_MS) return;
+    const gap = SFX_GAP_MS[kind] ?? SFX_MIN_GAP_MS;
+    if (now - (this.lastSfx.get(kind) ?? -Infinity) < gap) return;
     this.lastSfx.set(kind, now);
 
     const intensity = clamp(opts.intensity ?? 0.7, 0, 1);
@@ -1333,7 +1343,62 @@ class WebSoundEngine implements SoundEngine {
           attack: 0.01,
         });
         break;
+      case "thock":
+        this.thock(bus, t, 1);
+        break;
+      case "thock-space":
+        // A longer cap on stabilisers: lower, rounder, a second tick as
+        // the far end lands.
+        this.thock(bus, t, 0.72);
+        this.burst(bus, t + rand(0.006, 0.011), {
+          dur: 0.01,
+          type: "lowpass",
+          freq: 2200,
+          q: 0.6,
+          peak: 0.1,
+          attack: 0.0006,
+        });
+        break;
     }
+  }
+
+  /**
+   * A mechanical key bottoming out: a softened click (low-passed noise
+   * around 2-4 kHz) over a short body resonance, with a little random
+   * pitch and level so a run of keys never sounds like one sample.
+   * `depth` < 1 lowers and lengthens it for the big keys.
+   */
+  private thock(dest: AudioNode, t: number, depth: number): void {
+    const p = rand(0.92, 1.08) * depth;
+    const g = rand(0.85, 1.15);
+    this.burst(dest, t, {
+      dur: 0.014,
+      type: "lowpass",
+      freq: 3600 * p,
+      to: 1400 * p,
+      q: 0.7,
+      peak: 0.22 * g,
+      attack: 0.0006,
+    });
+    this.tone(dest, t, {
+      freq: 190 * p,
+      to: 125 * p,
+      glide: 0.04,
+      dur: 0.045 / Math.sqrt(depth),
+      peak: 0.42 * g,
+      attack: 0.0015,
+      type: "triangle",
+    });
+    // The case answering: a faint low thud of pink noise.
+    this.burst(dest, t + 0.002, {
+      color: "pink",
+      dur: 0.03 / depth,
+      type: "lowpass",
+      freq: 520 * p,
+      q: 0.8,
+      peak: 0.12 * g,
+      attack: 0.001,
+    });
   }
 
   /** Thunder body: rolling brown noise with a few uneven swells. */
