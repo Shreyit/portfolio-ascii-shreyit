@@ -2,6 +2,7 @@
 
 // The interactive deck. Loaded lazily by DeckIsland, so GSAP and its
 // Draggable/Inertia plugins only arrive once the deck is on screen.
+import { TechIcon } from "@/components/icons/TechIcon";
 import {
   useCallback,
   useEffect,
@@ -711,7 +712,10 @@ function Face({
             {card.stack.length ? (
               <ul role="list" className={styles.stack} aria-label="Stack">
                 {card.stack.map((s) => (
-                  <li key={s}>{s}</li>
+                  <li key={s}>
+                    <TechIcon name={s} />
+                    {s}
+                  </li>
                 ))}
               </ul>
             ) : null}

@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { Tone } from "@/components/LabPanel";
 import { formatPeriod } from "@/components/ActivityList";
 import type { Pillar, Project } from "@/content/schema";
+import { TechIcon } from "@/components/icons/TechIcon";
 import styles from "./ProjectShowcase.module.css";
 
 const PILLAR_LABELS: Record<Pillar, string> = {
@@ -60,7 +61,10 @@ export function ProjectShowcase({ projects }: { projects: Project[] }) {
                 {project.stack.length > 0 ? (
                   <ul role="list" className={styles.chips} aria-label="Stack">
                     {project.stack.map((tech) => (
-                      <li key={tech}>{tech}</li>
+                      <li key={tech}>
+                        <TechIcon name={tech} className={styles.chipIcon} />
+                        {tech}
+                      </li>
                     ))}
                   </ul>
                 ) : null}

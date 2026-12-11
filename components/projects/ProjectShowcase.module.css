@@ -205,6 +205,9 @@
 }
 
 .chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
   padding: var(--space-1) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--border));
   border-radius: 999px;
@@ -212,9 +215,20 @@
   font-size: var(--text-sm);
 }
 
-.chips li::before {
+.chipIcon {
+  flex: none;
+  font-size: 1.1em;
+}
+
+/* Marks with no logo yet keep the old caret. */
+.chips li:not(:has(svg))::before {
   content: "› ";
   color: var(--tone);
+}
+
+/* Very light marks (e.g. DuckDB yellow) get an ink outline on paper. */
+:global(:root[data-theme="light"]) .chipIcon[data-light-mark] {
+  filter: drop-shadow(0 0 0.5px #000) drop-shadow(0 0 0.5px #000);
 }
 
 .links {

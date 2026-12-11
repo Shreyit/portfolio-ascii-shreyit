@@ -467,6 +467,9 @@
 }
 
 .stack li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
   padding: 0 0.35rem;
   border: 1px solid var(--border);
   border-radius: 3px;
