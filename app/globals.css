@@ -2096,11 +2096,9 @@ main h2 {
    scrolling stutter, and dropping it mid-scroll made the panels pop. This
    looks the same at rest, while scrolling and on every effects tier. */
 :root {
-  /* Translucent enough that the scene behind a panel lights its edges
-     (no backdrop blur: that costs a full repaint per scrolled frame). */
   --acrylic-tint: color-mix(
     in srgb,
-    color-mix(in srgb, var(--bg) 65%, var(--surface)) 80%,
+    color-mix(in srgb, var(--bg) 65%, var(--surface)) 88%,
     transparent
   );
   --acrylic-sheen: linear-gradient(155deg, var(--sheen), transparent 35%);
@@ -3406,10 +3404,7 @@ html {
   position: relative;
   width: 100vw;
   margin-inline: calc(50% - 50vw);
-  /* The scene runs up under the translucent panel above (its sky and light
-     glow through it) and just tucks under the one below. */
-  margin-top: -10rem;
-  margin-bottom: -3rem;
+  margin-block: var(--space-8);
   pointer-events: none;
 }
 
