@@ -10,6 +10,8 @@ import {
   clamp,
   fbm,
   hash2,
+  hud,
+  hudRow,
   noise2,
   rng,
   SceneColors,
@@ -20,38 +22,46 @@ import type { SceneDef, SceneParams } from "./types";
 // ---- palette (≤ 80) -------------------------------------------------------
 const pal = new SceneColors();
 const SKY = pal.ramp(
-  ["#04050c", "#080a19", "#0f1026", "#171530", "#221a3a"],
+  ["#03040b", "#070a1a", "#0c1028", "#131634", "#1b1a3e", "#271f46"],
   6,
 );
-const STAR = pal.ramp(["#2e3360", "#7a80b8", "#c8ccf2", "#ffffff"], 4);
-const HILL_FAR_BG = pal.add("#13122a");
-const HILL_FAR_FG = pal.add("#262245");
-const HILL_NEAR_BG = pal.add("#0b0b19");
-const HILL_NEAR_FG = pal.add("#1a1830");
+const STAR = pal.ramp(["#2a3060", "#6f78b0", "#c3c8f0", "#ffffff"], 4);
+// Ridges and the far treeline, darkest (near) to fog-lit (far).
+const HILL = pal.ramp(
+  ["#06060e", "#0c0c1b", "#14142a", "#1e1c3a", "#2b284e", "#3e3966"],
+  6,
+);
 const GROUND = pal.ramp(
-  ["#08090f", "#121120", "#2a1c1c", "#5a321c", "#9a5a26", "#dd9644"],
-  10,
+  [
+    "#07080f",
+    "#0c0f1b",
+    "#141523",
+    "#211a21",
+    "#34211b",
+    "#55321c",
+    "#86501f",
+    "#be7832",
+    "#e8a44c",
+  ],
+  12,
 );
 const TENT = pal.ramp(
-  ["#0c0b13", "#262033", "#573a2c", "#9a6534", "#d99a4c", "#f7cc7e"],
-  8,
+  ["#0a0911", "#1d192a", "#3d2d30", "#7a4d30", "#c27f40", "#f4c47c"],
+  7,
 );
 const WOOD = pal.ramp(
   ["#090708", "#22150f", "#4f2e17", "#8a4e22", "#c97a34", "#f2ac52"],
   7,
 );
 const PINE = pal.ramp(
-  ["#060a10", "#0e1b1c", "#183126", "#2a4a30", "#56662e", "#9a843c"],
+  ["#03060a", "#08120f", "#10231b", "#1d3a26", "#46562a", "#8e7a3a"],
   6,
 );
 const FIGURE = pal.ramp(
-  ["#06060b", "#1b1a27", "#3e2e34", "#7a4a3a", "#c27c4c", "#f2b272"],
-  6,
-);
-const STONE = pal.ramp(
-  ["#0b0b10", "#2a2629", "#5a4e48", "#9a8070", "#dcb492"],
+  ["#040408", "#121019", "#3e2621", "#a35d33", "#f6b06a"],
   5,
 );
+const STONE = pal.ramp(["#0b0b10", "#3a3236", "#8a7262", "#e0b894"], 4);
 const FIRE = pal.ramp(
   [
     "#140302",
@@ -67,15 +77,12 @@ const FIRE = pal.ramp(
   ],
   16,
 );
-const SMOKE = pal.ramp(
-  ["#1a1922", "#2c2a34", "#403e47", "#57555d", "#6e6c72"],
-  6,
-);
+const SMOKE = pal.ramp(["#1b1a23", "#33313b", "#4f4d56", "#6e6c72"], 4);
+const HUD_C = pal.add("#6b6478");
 
 // Materials of the static set; each maps a lit brightness to a ramp.
 const M_SKY = 0;
-const M_HILL_FAR = 1;
-const M_HILL_NEAR = 2;
+const M_HILL = 1; // ridges + treeline: fixed colours from bfg/bbg, unlit
 const M_GROUND = 3;
 const M_TENT = 4;
 const M_DOOR = 5;
@@ -86,8 +93,8 @@ const M_STONE = 9;
 const M_EMBER = 10;
 const RAMPS: readonly (readonly number[])[] = [
   SKY,
-  SKY,
-  SKY,
+  HILL,
+  HILL,
   GROUND,
   TENT,
   TENT,
@@ -98,17 +105,45 @@ const RAMPS: readonly (readonly number[])[] = [
   FIRE,
 ];
 
-const FIRE_CH = " .':^*#";
 const SMOKE_CH = " .:~~";
+const WISP_CH = " .,:;=+*#%@"; // flame body texture by heat
+const GRASS_CH = " .,'`\"";
+const PINE_CH = " .:^*"; // needle texture by lit brightness
+const CANVAS_CH = " .,:;";
 const C = (s: string) => s.charCodeAt(0);
 
 const STEP = 1 / 60; // physics step, seconds
 const MAX_SPARKS = 220;
 const MAX_SMOKE = 90;
 const COOL_N = 64; // cooling-map tile size (power of two)
+const FLAME_PX = 1.02; // heat above which a sub-pixel is painted solid
 
 const pick = (ramp: readonly number[], v: number) =>
   ramp[v <= 0 ? 0 : v >= 1 ? ramp.length - 1 : (v * ramp.length) | 0]!;
+
+const glyphAt = (s: string, v: number) =>
+  s.charCodeAt(v <= 0 ? 0 : v >= 1 ? s.length - 1 : (v * s.length) | 0);
+
+// Seated figure on a log, facing left (toward the fire), in sub-pixels:
+// '#' body, 'w' log. Two pixel rows per cell.
+const FIGURE_PX = [
+  ".....###......",
+  "....#####.....",
+  "....#####.....",
+  ".....####.....",
+  "....######....",
+  "...########...",
+  "..##########..",
+  ".##..#######..",
+  "##...#######..",
+  "....########..",
+  "..##########..",
+  "..##########..",
+  "..##....####..",
+  "..##.....##...",
+  "wwwwwwwwwwwwww",
+  "wwwwwwwwwwwwww",
+];
 
 export class Camp {
   cols = 0;
@@ -119,7 +154,14 @@ export class Camp {
   shade = new Float32Array(0);
   recv = new Float32Array(0);
   fall = new Float32Array(0); // radial light falloff from the fire
-  skyBg = new Uint8Array(0);
+  bfg = new Uint8Array(0); // fixed colours for unlit backdrop cells
+  bbg = new Uint8Array(0);
+  // seated figure: per sub-pixel 0 none, 1 body, 2 rim (fire side), 3 log
+  sprX = 0;
+  sprY = 0; // top cell row
+  sprW = 0;
+  sprH = 0; // cells
+  spr = new Uint8Array(0);
   // fire automaton on the sub-pixel grid
   pw = 0;
   ph = 0;
@@ -176,7 +218,8 @@ export class Camp {
     this.shade = new Float32Array(n);
     this.recv = new Float32Array(n);
     this.fall = new Float32Array(n);
-    this.skyBg = new Uint8Array(n);
+    this.bfg = new Uint8Array(n);
+    this.bbg = new Uint8Array(n);
     this.smoke = new Float32Array(n);
     this.pw = cols;
     this.ph = rows * 2;
@@ -209,13 +252,14 @@ export class Camp {
     this.build();
   }
 
-  /** Lays out the static set: sky, hills, ground, tent, pines, logs, figure. */
+  /** Lays out the static set: sky, ridges, treeline, ground, tent, pines,
+   *  logs and the seated figure. */
   build() {
     const { cols: W, rows: R } = this;
-    const horizon = Math.round(R * 0.66);
+    const horizon = Math.round(R * 0.64);
     this.horizon = horizon;
     this.fx = Math.round(W * 0.5);
-    this.by = Math.round(R * 0.84);
+    this.by = Math.round(R * 0.8);
     this.lw = Math.max(4, Math.round(W * 0.065));
     this.hf = (R * 2) / 3;
     const fw = Math.round(W * 0.3);
@@ -238,74 +282,158 @@ export class Camp {
       this.shade[i] = sh;
       this.recv[i] = rc;
     };
+    const back = (x: number, y: number, c: number, fg: number, bg: number) => {
+      const i = y * W + x;
+      this.mat[i] = M_HILL;
+      this.ch[i] = c;
+      this.bfg[i] = fg;
+      this.bbg[i] = bg;
+    };
 
+    // Ridge profiles: a fog-lit far range, a darker mid range, then a
+    // ragged treeline along the horizon.
     const far = new Float32Array(W);
-    const near = new Float32Array(W);
+    const mid = new Float32Array(W);
+    const trees = new Float32Array(W);
     for (let x = 0; x < W; x += 1) {
+      const u = x / W;
       far[x] =
-        horizon - 2 - clamp((fbm(x * 0.03, 1.7, 3, 5) - 0.3) * 2.4) * R * 0.26;
-      near[x] =
         horizon -
-        1 -
-        clamp((fbm(x * 0.05 + 40, 9.1, 3, 7) - 0.3) * 2.4) * R * 0.12;
+        3 -
+        clamp((fbm(u * 4.2, 1.7, 4, 5) - 0.28) * 2.2) * R * 0.3 -
+        Math.max(0, 1 - Math.abs(u - 0.27) * 5) * R * 0.08;
+      mid[x] =
+        horizon -
+        2 -
+        clamp((fbm(u * 6 + 40, 9.1, 3, 7) - 0.3) * 2.3) * R * 0.15;
+      trees[x] = horizon - 1;
     }
+    // a ragged treeline: overlapping little conifers of hashed size
+    for (let k = -2; k < W + 2; k += 1) {
+      if (hash2(k, 4, 13) > 0.3) continue;
+      const th =
+        1 + hash2(k, 0, 13) * 3.6 * (0.6 + 0.4 * noise2(k * 0.08, 2, 14));
+      for (let dx = -6; dx <= 6; dx += 1) {
+        const x = k + dx;
+        if (x < 0 || x >= W) continue;
+        const top = horizon - 1 - (th - Math.abs(dx) * 0.55);
+        if (top < trees[x]!) trees[x] = top;
+      }
+    }
+    const slope = (p: Float32Array, x: number) =>
+      p[Math.min(W - 1, x + 1)]! - p[Math.max(0, x - 1)]!;
+
+    // Milky Way: a soft diagonal band of dust across the sky.
+    const mw = (x: number, y: number) => {
+      const u = x / W;
+      const v = y / Math.max(1, horizon);
+      const d = v - (0.02 + u * 0.85);
+      return Math.exp(-(d * d) / 0.035);
+    };
+
     for (let y = 0; y < R; y += 1) {
-      const skyV = clamp(y / Math.max(1, horizon - 2));
+      const skyV = clamp(y / Math.max(1, horizon - 1));
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x;
-        this.skyBg[i] = pick(SKY, skyV * skyV * skyV * 0.999);
         const h = hash2(x, y, 77);
         if (y >= horizon) {
-          const c =
-            h < 0.06
-              ? C(",")
-              : h < 0.11
+          // grass and dirt, denser near the fire, textured by noise
+          const n = fbm(x * 0.12, y * 0.45, 3, 19);
+          const g = clamp((n - 0.35) * 2.2 + h * 0.35);
+          set(x, y, M_GROUND, glyphAt(GRASS_CH, g), g * 0.08, 1);
+          continue;
+        }
+        if (y >= trees[x]!) {
+          const top = y < trees[x]! + 1;
+          const d = slope(trees, x);
+          const c = top
+            ? C(d < -0.3 ? "/" : d > 0.3 ? "\\" : "^")
+            : h < 0.18
+              ? C("^")
+              : h < 0.3
                 ? C(".")
-                : h < 0.14
-                  ? C("'")
-                  : h < 0.155
-                    ? C('"')
-                    : 32;
-          set(x, y, M_GROUND, c, 0.03, 1);
-        } else if (y >= near[x]!) {
-          const top = y < near[x]! + 1;
-          const d = near[Math.min(W - 1, x + 1)]! - near[Math.max(0, x - 1)]!;
+                : 32;
+          back(x, y, c, HILL[2]!, HILL[0]!);
+          continue;
+        }
+        if (y >= mid[x]!) {
+          const top = y < mid[x]! + 1;
+          const fog = smoothstep(mid[x]!, trees[x]!, y);
+          const d = slope(mid, x);
           const c = top
-            ? d < -0.5
-              ? C("/")
-              : d > 0.5
-                ? C("\\")
-                : C("-")
-            : h < 0.1
-              ? C(".")
+            ? C(d < -0.4 ? "/" : d > 0.4 ? "\\" : "_")
+            : h < 0.2 + fog * 0.3
+              ? C(fog > 0.5 ? "-" : h < 0.08 ? "^" : ".")
               : 32;
-          set(x, y, M_HILL_NEAR, c, 0, 0);
-        } else if (y >= far[x]!) {
+          back(
+            x,
+            y,
+            c,
+            top ? HILL[4]! : HILL[3]!,
+            HILL[1 + (fog > 0.55 ? 1 : 0)]!,
+          );
+          continue;
+        }
+        if (y >= far[x]!) {
           const top = y < far[x]! + 1;
-          const d = far[Math.min(W - 1, x + 1)]! - far[Math.max(0, x - 1)]!;
+          const depth = y - far[x]!;
+          const fog = smoothstep(far[x]!, mid[x]!, y);
+          const d = slope(far, x);
+          // moonlit snow on the high slopes, fog pooling lower down
+          const snow =
+            depth < 2.5 && far[x]! < horizon - R * 0.2 && h < 0.7 - depth * 0.2;
           const c = top
-            ? d < -0.5
-              ? C("/")
-              : d > 0.5
-                ? C("\\")
-                : C("-")
-            : h < 0.07
-              ? C(".")
-              : 32;
-          set(x, y, M_HILL_FAR, c, 0, 0);
+            ? C(d < -0.4 ? "/" : d > 0.4 ? "\\" : "^")
+            : snow
+              ? C(d < 0 ? "/" : d > 0 ? "\\" : ":")
+              : fog > 0.55
+                ? h < 0.35
+                  ? C("~")
+                  : 32
+                : noise2(x * 0.35, y * 1.1, 29) > 0.56
+                  ? C(d < 0 ? "/" : "\\")
+                  : h < 0.12
+                    ? C(".")
+                    : 32;
+          // facets: slopes turned toward the moon (upper right) are paler
+          const face =
+            far[Math.min(W - 1, x + 3)]! -
+            far[Math.max(0, x - 3)]! +
+            (noise2(x * 0.3, y * 0.6, 37) - 0.5) * 3;
+          const lit = face > 0.4 || fog > 0.6;
+          back(
+            x,
+            y,
+            c,
+            top || snow ? HILL[5]! : HILL[lit ? 5 : 4]!,
+            HILL[lit ? 4 : fog > 0.3 ? 3 : 2]!,
+          );
+          continue;
+        }
+        // sky: gradient to a hazy horizon, Milky Way dust
+        const band = mw(x, y);
+        const dust = band * fbm(x * 0.09, y * 0.3, 3, 23);
+        const sv = skyV * skyV * skyV * 0.9;
+        this.mat[i] = M_SKY;
+        this.bbg[i] = pick(SKY, sv);
+        if (dust > 0.18 && h < dust * 1.5) {
+          this.ch[i] = C(dust > 0.48 && h < 0.25 ? ":" : ".");
+          this.bfg[i] = STAR[dust > 0.45 ? 1 : 0]!;
         } else {
-          set(x, y, M_SKY, 32, 0, 0);
+          this.ch[i] = 32;
+          this.bfg[i] = STAR[0]!;
         }
       }
     }
 
-    // Stars: sparse hashed points in the sky above the hills.
+    // Stars: hashed points in the sky, thicker inside the Milky Way.
     const si: number[] = [];
     for (let y = 0; y < horizon; y += 1) {
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x;
-        if (this.mat[i] !== M_SKY) continue;
-        if (hash2(x, y, 3) < 0.04 * (1 - (y / horizon) * 0.6)) si.push(i);
+        if (this.mat[i] !== M_SKY || this.ch[i] !== 32) continue;
+        const p = 0.035 * (1 - (y / horizon) * 0.6) + mw(x, y) * 0.05;
+        if (hash2(x, y, 3) < p) si.push(i);
       }
     }
     this.starI = Int32Array.from(si);
@@ -315,40 +443,42 @@ export class Camp {
       (i) => 0.25 + 0.75 * hash2(i, 2, 9) ** 3,
     );
 
-    // Pines: stacked tiers, fire-facing side catches light.
+    // Pines: solid tiered silhouettes; the fire-facing side catches light.
     const pine = (cx: number, base: number, height: number, maxW: number) => {
       const trunkH = Math.max(2, Math.round(height * 0.12));
       const apex = base - height;
       const canopy = height - trunkH;
-      const tiers = 4;
+      const tiers = Math.max(3, Math.round(height / 5));
       for (let y = Math.max(0, apex); y <= base - trunkH; y += 1) {
         const t = (y - apex) / canopy;
         const tp = t * tiers;
         const tierT = tp - Math.floor(tp);
-        const hw = maxW * (0.12 + 0.88 * t) * (0.55 + 0.45 * tierT);
+        const hw = maxW * (0.1 + 0.9 * t) * (0.5 + 0.5 * tierT);
         for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
           const dx = x - cx;
           if (Math.abs(dx) > hw + 0.3) continue;
           const edgeL = dx < -hw + 1;
           const edgeR = dx > hw - 1;
+          const tip = tierT > 0.78 && (edgeL || edgeR);
           const c =
             y === apex
               ? C("^")
-              : edgeL
-                ? C("/")
-                : edgeR
-                  ? C("\\")
-                  : hash2(x, y, 5) < 0.45
-                    ? C("^")
-                    : C("*");
+              : tip
+                ? C(edgeL ? "/" : "\\")
+                : edgeL
+                  ? C("/")
+                  : edgeR
+                    ? C("\\")
+                    : 0; // filled from brightness at draw time
           const face = Math.sign(this.fx - cx) * dx;
+          const rim = clamp(face / Math.max(1, hw));
           set(
             x,
             y,
             M_PINE,
             c,
-            (edgeL || edgeR ? 0.3 : 0.17) + 0.12 * tierT,
-            face > 0 ? 0.75 : 0.3,
+            0.08 + 0.16 * tierT + 0.06 * hash2(x, y, 5),
+            0.25 + 0.75 * rim,
           );
         }
       }
@@ -358,45 +488,65 @@ export class Camp {
           set(Math.round(cx) + 1, y, M_WOOD, C("|"), 0.05, 0.6);
       }
     };
-    pine(W * 0.04, Math.round(R * 0.74), Math.round(R * 0.62), R * 0.33);
-    pine(W * 0.84, Math.round(R * 0.76), Math.round(R * 0.6), R * 0.32);
-    pine(W * 0.94, Math.round(R * 0.71), Math.round(R * 0.42), R * 0.22);
-    pine(W * 0.73, Math.round(R * 0.69), Math.round(R * 0.3), R * 0.14);
+    pine(W * 0.035, Math.round(R * 0.76), Math.round(R * 0.66), R * 0.34);
+    pine(W * 0.125, Math.round(R * 0.7), Math.round(R * 0.4), R * 0.2);
+    pine(W * 0.86, Math.round(R * 0.78), Math.round(R * 0.64), R * 0.34);
+    pine(W * 0.965, Math.round(R * 0.73), Math.round(R * 0.5), R * 0.26);
+    pine(W * 0.75, Math.round(R * 0.69), Math.round(R * 0.3), R * 0.15);
 
-    // Tent: an A-frame left of the fire, door facing the fire.
+    // Tent: an A-frame left of the fire, open door facing the fire.
     {
-      const tx = Math.round(W * 0.22);
-      const base = Math.round(R * 0.8);
-      const th = Math.max(5, Math.round(R * 0.26));
-      const hw = th * 1.45;
+      const tx = Math.round(W * 0.25);
+      const base = Math.round(R * 0.79);
+      const th = Math.max(5, Math.round(R * 0.27));
+      const hw = th * 1.5;
       for (let y = base - th; y <= base; y += 1) {
         const t = (y - (base - th)) / th;
         const w = hw * t;
         for (let x = Math.floor(tx - w); x <= Math.ceil(tx + w); x += 1) {
           const dx = x - tx;
           if (Math.abs(dx) > w + 0.5) continue;
-          const lit = dx > 0 ? 1 : 0.5;
+          // the fire-facing (right) panel is lit, the far one in shadow
+          const lit = dx > 0 ? 0.8 + 0.4 * (dx / Math.max(1, w)) : 0.35;
           let c: number;
           let m = M_TENT;
-          let sh = 0.12;
+          let sh = dx > 0 ? 0.16 : 0.08;
+          const doorW = w * 0.62;
           if (y === base - th) c = C("A");
           else if (dx <= -w + 0.5) c = C("/");
           else if (dx >= w - 0.5) c = C("\\");
-          else if (y === base) c = C("_");
-          else if (Math.abs(dx) < 0.5 && t < 0.45) c = C("|");
-          else if (t > 0.45 && dx > 0 && dx < w * 0.55) {
-            // open door flap: dark interior
+          else if (Math.abs(dx) < 0.5) c = C("|");
+          else if (t > 0.38 && dx > 0.5 && dx < doorW) {
+            // open door flap: dark interior with a warm sleeping bag
             m = M_DOOR;
-            c = dx < 1 ? C("|") : hash2(x, y, 4) < 0.2 ? C(".") : 32;
-            sh = 0.02;
-          } else c = (x + y) % 3 === 0 ? C(":") : C(".");
-          if (t > 0.45 && Math.abs(dx - w * 0.55) < 0.6 && dx > 0) c = C("\\");
-          set(x, y, m, c, sh, m === M_DOOR ? 0.15 : lit);
+            c = y === base ? C("_") : t > 0.8 && dx < doorW - 1.5 ? C("=") : 32;
+            sh = t > 0.8 ? 0.12 : 0.02;
+          } else if (t > 0.38 && dx >= doorW && dx < doorW + 1)
+            c = C("\\"); // flap edge
+          else if (y === base) c = C("_");
+          else c = 0; // canvas texture from brightness at draw time
+          set(x, y, m, c, sh, m === M_DOOR ? 0.25 : lit);
         }
       }
-      // guy lines
-      set(Math.round(tx - hw - 1), base, M_TENT, C("_"), 0.05, 0.4);
-      set(Math.round(tx + hw + 1), base, M_TENT, C("_"), 0.05, 0.8);
+      // guy lines and pegs
+      for (let k = 1; k <= 3; k += 1) {
+        set(
+          Math.round(tx - hw - k),
+          base - th + Math.round(th * 0.5) + k,
+          M_TENT,
+          C("'"),
+          0.05,
+          0.3,
+        );
+        set(
+          Math.round(tx + hw + k),
+          base - th + Math.round(th * 0.5) + k,
+          M_TENT,
+          C("`"),
+          0.05,
+          0.8,
+        );
+      }
     }
 
     // Stone ring, logs and ember bed.
@@ -414,7 +564,7 @@ export class Camp {
             : hash2(x, by, 6) < 0.5
               ? C(",")
               : C("~"),
-          edge ? 0.1 : 0.3,
+          edge ? 0.12 : 0.3,
           1,
         );
         if (Math.abs(dx) <= lw + 1)
@@ -431,8 +581,10 @@ export class Camp {
             1,
           );
       }
-      set(fx - lw - 2, by, M_STONE, C("o"), 0.1, 1);
-      set(fx + lw + 2, by, M_STONE, C("O"), 0.1, 1);
+      set(fx - lw - 2, by, M_STONE, C("@"), 0.12, 1);
+      set(fx + lw + 2, by, M_STONE, C("@"), 0.12, 1);
+      set(fx - lw - 3, by + 1, M_STONE, C("o"), 0.08, 0.8);
+      set(fx + lw + 3, by + 1, M_STONE, C("o"), 0.08, 0.8);
       // leaning sticks
       for (let k = 1; k <= 2; k += 1) {
         set(fx - lw + k - 1, by - k, M_WOOD, C("\\"), 0.12, 1);
@@ -440,38 +592,32 @@ export class Camp {
       }
     }
 
-    // Figure on a log to the right, toasting something on a stick.
+    // Figure on a log to the right, toasting something on a stick: a
+    // half-block silhouette rim-lit on the fire side.
     {
-      const ax = this.fx + this.lw + Math.max(6, Math.round(W * 0.075));
-      const ay = this.by;
-      const sprite = [
-        "    ,-.  ",
-        "    (o'  ",
-        "  _/|\\\\ ",
-        "    |\\   ",
-        "   /_|_\\ ",
-        "  =O===O=",
-      ];
-      for (let r = 0; r < sprite.length; r += 1) {
-        const row = sprite[r]!;
-        for (let k = 0; k < row.length; k += 1) {
-          const c = row[k]!;
-          if (c === " ") continue;
-          const isLog = r === sprite.length - 1;
-          set(
-            ax + k - 4,
-            ay - (sprite.length - 1) + r,
-            isLog ? M_WOOD : M_FIGURE,
-            C(c),
-            isLog ? 0.12 : 0.15,
-            k < 5 ? 1 : 0.6,
-          );
+      const pw = FIGURE_PX[0]!.length;
+      const phx = FIGURE_PX.length;
+      this.sprW = pw;
+      this.sprH = phx / 2;
+      this.sprX = this.fx + this.lw + Math.max(9, Math.round(W * 0.07));
+      this.sprY = this.by + 1 - this.sprH;
+      this.spr = new Uint8Array(pw * phx);
+      for (let py = 0; py < phx; py += 1) {
+        const row = FIGURE_PX[py]!;
+        for (let px = 0; px < pw; px += 1) {
+          const c = row[px];
+          if (c === "w") this.spr[py * pw + px] = 3;
+          else if (c === "#") {
+            const left = px > 0 ? row[px - 1] : ".";
+            const up = py > 0 ? FIGURE_PX[py - 1]![px] : ".";
+            this.spr[py * pw + px] = left === "." || up === "." ? 2 : 1;
+          }
         }
       }
-      // the toasting stick reaches toward the flames
-      const hy = ay - 3;
-      const hx = ax - 3;
-      const len = Math.max(4, ax - 4 - (this.fx + this.lw - 1));
+      // the toasting stick reaches from the hands toward the flames
+      const hy = this.sprY + 4;
+      const hx = this.sprX - 1;
+      const len = Math.max(4, hx - (this.fx + this.lw - 1));
       for (let k = 1; k <= len; k += 1) {
         const y = hy - Math.floor(k / 4);
         set(hx - k, y, M_WOOD, k % 4 === 0 ? C("'") : C("-"), 0.1, 1);
@@ -733,6 +879,19 @@ export class Camp {
 
   // ---- drawing --------------------------------------------------------------
 
+  /** Background a cell shows behind anything painted over it. */
+  under(i: number, m: number, x: number, y: number, L: number) {
+    if (m <= M_HILL) return this.bbg[i]!;
+    if (m === M_TENT)
+      return pick(TENT, (this.shade[i]! + L * this.recv[i]!) * 0.45);
+    if (m === M_DOOR) return TENT[this.shade[i]! > 0.05 ? 1 : 0]!;
+    if (m === M_PINE)
+      return pick(PINE, (this.shade[i]! + L * this.recv[i]!) * 0.32);
+    if (y < this.horizon) return this.bbg[i]!;
+    // ground: dithered so the light pool fades out in a stipple, not rings
+    return pick(GROUND, 0.1 + L * 0.4 + (bayer8(x, y) - 0.5) * 0.12);
+  }
+
   draw(grid: AsciiGrid) {
     const { cols: W, rows: R, heat, pw } = this;
     const n = W * R;
@@ -770,52 +929,60 @@ export class Camp {
       const m = this.mat[i]!;
       const x = i % W;
       const y = (i - x) / W;
-      // fire on top of everything above the logs
+      const L = this.fall[i]! * fl;
+      // fire on top of everything above the logs: solid sub-pixels where
+      // it is hot, thin glyph tongues where it is fading
       if (y < this.by && x >= this.x0 && x <= this.x1 && y * 2 >= this.yTop) {
         const a = heat[y * 2 * pw + x]!;
         const b = heat[(y * 2 + 1) * pw + x]!;
-        const h = Math.max(a, b) * 0.55 + (a + b) * 0.225;
-        if (a > 0.72 && b > 0.72) {
+        const ta = a > FLAME_PX;
+        const tb = b > FLAME_PX;
+        if (ta && tb) {
           // white-hot core: ▀ shows both sub-pixels as solid colour
           grid.setCode(
             i,
             CH.upper,
-            pick(FIRE, 0.15 + a * 0.75),
-            pick(FIRE, 0.15 + b * 0.75),
+            pick(FIRE, 0.2 + a * 0.7),
+            pick(FIRE, 0.2 + b * 0.7),
           );
           continue;
         }
-        if (h > 0.15) {
-          const v = clamp(h);
-          // hot body gets a glowing cell background; tongues stay as glyphs
-          const bg =
-            v > 0.62
-              ? pick(FIRE, (v - 0.35) * 1.1)
-              : m <= M_HILL_NEAR
-                ? this.bgFor(i, m)
-                : pick(GROUND, this.fall[i]! * fl * 0.42);
+        const h = Math.max(a, b) * 0.6 + (a + b) * 0.2;
+        if (ta || tb) {
+          // body edge: the hot half solid, the other a dim glow
+          grid.setCode(
+            i,
+            ta ? CH.upper : CH.lower,
+            pick(FIRE, 0.2 + (ta ? a : b) * 0.7),
+            pick(FIRE, 0.1 + (ta ? b : a) * 0.55),
+          );
+          continue;
+        }
+        if (h > 0.12) {
+          const v = clamp(h / FLAME_PX);
           // glyph from the local flame shape: tips, left/right edges, body
           const row = (y * 2 + 1) * pw;
           const gx = heat[row + x + 1]! - heat[row + x - 1]!;
-          let c: number;
-          if (a < b * 0.4) c = v > 0.4 ? C("^") : C("'");
-          else if (gx > 0.22 + v * 0.2) c = C("(");
-          else if (gx < -0.22 - v * 0.2) c = C(")");
-          else
-            c = FIRE_CH.charCodeAt(
-              Math.min(
-                FIRE_CH.length - 1,
-                1 + ((v * (FIRE_CH.length - 1)) | 0),
-              ),
-            );
-          grid.setCode(i, c, pick(FIRE, 0.3 + v * 0.8), bg);
+          const c =
+            a < b * 0.45
+              ? C(v > 0.5 ? "^" : "'")
+              : gx > 0.16 + v * 0.15
+                ? C("(")
+                : gx < -0.16 - v * 0.15
+                  ? C(")")
+                  : glyphAt(WISP_CH, v);
+          grid.setCode(
+            i,
+            c,
+            pick(FIRE, 0.3 + v * 0.7),
+            v > 0.45 ? pick(FIRE, (v - 0.3) * 0.5) : this.under(i, m, x, y, L),
+          );
           continue;
         }
       }
-      const L = this.fall[i]! * fl;
       const s = sm[i]!;
-      if (m <= M_HILL_NEAR) {
-        const bg = this.bgFor(i, m);
+      if (m <= M_HILL) {
+        const bg = this.bbg[i]!;
         if (s > 0.06) {
           grid.setCode(
             i,
@@ -825,22 +992,16 @@ export class Camp {
           );
           continue;
         }
-        const fg =
-          m === M_SKY
-            ? STAR[0]!
-            : m === M_HILL_FAR
-              ? HILL_FAR_FG
-              : HILL_NEAR_FG;
-        grid.setCode(i, this.ch[i]!, fg, bg);
+        grid.setCode(i, this.ch[i]!, this.bfg[i]!, bg);
         continue;
       }
       if (m === M_GROUND) {
-        const d = bayer8(x, y) - 0.5;
+        const d = bayer8(x + 3, y + 5) - 0.5;
         grid.setCode(
           i,
           this.ch[i]!,
-          pick(GROUND, 0.16 + L * 0.85 + d * 0.12),
-          pick(GROUND, L * 0.42),
+          pick(GROUND, 0.2 + this.shade[i]! + L * 0.8 + d * 0.1),
+          this.under(i, m, x, y, L),
         );
         continue;
       }
@@ -851,24 +1012,54 @@ export class Camp {
         continue;
       }
       const v = this.shade[i]! + L * this.recv[i]!;
-      if (s > 0.12 && m === M_PINE) {
-        grid.setCode(
-          i,
-          SMOKE_CH.charCodeAt(Math.min(4, 1 + ((s * 6) | 0))),
-          pick(SMOKE, s * 1.4),
-          0,
-        );
+      const bg = this.under(i, m, x, y, L);
+      if (m === M_PINE) {
+        if (s > 0.12) {
+          grid.setCode(
+            i,
+            SMOKE_CH.charCodeAt(Math.min(4, 1 + ((s * 6) | 0))),
+            pick(SMOKE, s * 1.4),
+            bg,
+          );
+          continue;
+        }
+        const c = this.ch[i]! || glyphAt(PINE_CH, v * 1.5);
+        grid.setCode(i, c, pick(PINE, 0.12 + v), bg);
         continue;
       }
-      const bg =
-        m === M_TENT
-          ? pick(TENT, v * 0.45)
-          : m === M_DOOR
-            ? TENT[0]!
-            : y >= this.horizon
-              ? pick(GROUND, L * 0.42)
-              : 0;
+      if (m === M_TENT) {
+        const c = this.ch[i]! || glyphAt(CANVAS_CH, v * 1.3);
+        grid.setCode(i, c, pick(TENT, 0.1 + v), bg);
+        continue;
+      }
       grid.setCode(i, this.ch[i]!, pick(RAMPS[m]!, v), bg);
+    }
+
+    // seated figure: half-block silhouette, rim-lit toward the fire
+    {
+      const sw = this.sprW;
+      for (let cy = 0; cy < this.sprH; cy += 1) {
+        const y = this.sprY + cy;
+        if (y < 0 || y >= R) continue;
+        for (let cx = 0; cx < sw; cx += 1) {
+          const x = this.sprX + cx - (sw >> 1);
+          if (x < 0 || x >= W) continue;
+          const i = y * W + x;
+          const p0 = this.spr[cy * 2 * sw + cx]!;
+          const p1 = this.spr[(cy * 2 + 1) * sw + cx]!;
+          if (!p0 && !p1) continue;
+          const L = this.fall[i]! * fl * (1 - (cx / sw) * 0.5);
+          const col = (p: number) =>
+            p === 3
+              ? pick(WOOD, 0.2 + L * 0.5 * (1 - cx / sw))
+              : p === 2
+                ? pick(FIGURE, 0.45 + L * 0.6)
+                : pick(FIGURE, 0.12 + L * 0.12);
+          if (p0 && p1) grid.setCode(i, CH.upper, col(p0), col(p1));
+          else if (p0) grid.setCode(i, CH.upper, col(p0), grid.bgs[i]!);
+          else grid.setCode(i, CH.lower, col(p1), grid.bgs[i]!);
+        }
+      }
     }
 
     // stars twinkle (only where sky is still showing)
@@ -905,10 +1096,12 @@ export class Camp {
       }
     }
 
-    // sparks last
+    // sparks
+    let live = 0;
     for (let k = 0; k < MAX_SPARKS; k += 1) {
       const temp = this.st[k]!;
       if (temp <= 0) continue;
+      live += 1;
       const x = Math.round(this.sx[k]!);
       const y = (this.sy[k]! * 0.5) | 0;
       if (x < 0 || y < 0 || x >= W || y >= R) continue;
@@ -923,14 +1116,11 @@ export class Camp {
               : C("`");
       grid.setCode(i, c, pick(FIRE, 0.3 + temp * 0.72), grid.bgs[i]!);
     }
-  }
 
-  bgFor(i: number, m: number) {
-    return m === M_SKY
-      ? this.skyBg[i]!
-      : m === M_HILL_FAR
-        ? HILL_FAR_BG
-        : HILL_NEAR_BG;
+    // corner readout, last
+    const pct = Math.round(clamp(this.flick / 1.25) * 100);
+    const text = W >= 100 ? `heat ${pct}%  sparks ${live}` : `heat ${pct}%`;
+    hud(grid, hudRow(R), text, HUD_C);
   }
 }
 
