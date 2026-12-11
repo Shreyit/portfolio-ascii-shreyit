@@ -106,7 +106,6 @@ const RAMPS: readonly (readonly number[])[] = [
 ];
 
 const SMOKE_CH = " .:~~";
-const WISP_CH = " .,:;=+*#%@"; // flame body texture by heat
 const GRASS_CH = " .,'`\"";
 const PINE_CH = " .:^*"; // needle texture by lit brightness
 const CANVAS_CH = " .,:;";
@@ -116,7 +115,7 @@ const STEP = 1 / 60; // physics step, seconds
 const MAX_SPARKS = 220;
 const MAX_SMOKE = 90;
 const COOL_N = 64; // cooling-map tile size (power of two)
-const FLAME_PX = 1.02; // heat above which a sub-pixel is painted solid
+const FLAME_PX = 1.05; // heat that maps to the white-hot top of the ramp
 
 const pick = (ramp: readonly number[], v: number) =>
   ramp[v <= 0 ? 0 : v >= 1 ? ramp.length - 1 : (v * ramp.length) | 0]!;
@@ -192,6 +191,7 @@ export class Camp {
   mage = new Float32Array(MAX_SMOKE);
   mlife = new Float32Array(MAX_SMOKE); // 0 = dead
   smoke = new Float32Array(0); // per-cell smoke density
+  cen = new Float32Array(0); // flame centroid per cell row
   // dynamic state
   t = 0;
   acc = 0;
@@ -221,6 +221,7 @@ export class Camp {
     this.bfg = new Uint8Array(n);
     this.bbg = new Uint8Array(n);
     this.smoke = new Float32Array(n);
+    this.cen = new Float32Array(rows);
     this.pw = cols;
     this.ph = rows * 2;
     this.heat = new Float32Array(this.pw * this.ph);
@@ -925,6 +926,24 @@ export class Camp {
       }
     }
 
+    // flame envelope: per cell row, the heat centroid (so gusts still
+    // lean the fire) and a half-width that narrows with height, so the
+    // body tapers to a point instead of filling a box
+    const cen = this.cen;
+    for (let y = 0; y < this.by; y += 1) {
+      let sw = 0;
+      let sx = 0;
+      if (y * 2 >= this.yTop) {
+        const row = y * 2 * pw;
+        for (let x = this.x0; x <= this.x1; x += 1) {
+          const h = heat[row + x]! + heat[row + pw + x]!;
+          sw += h;
+          sx += h * x;
+        }
+      }
+      cen[y] = sw > 0.5 ? sx / sw : this.fx;
+    }
+
     for (let i = 0; i < n; i += 1) {
       const m = this.mat[i]!;
       const x = i % W;
@@ -935,47 +954,52 @@ export class Camp {
       if (y < this.by && x >= this.x0 && x <= this.x1 && y * 2 >= this.yTop) {
         const a = heat[y * 2 * pw + x]!;
         const b = heat[(y * 2 + 1) * pw + x]!;
-        const ta = a > FLAME_PX;
-        const tb = b > FLAME_PX;
-        if (ta && tb) {
-          // white-hot core: ▀ shows both sub-pixels as solid colour
-          grid.setCode(
-            i,
-            CH.upper,
-            pick(FIRE, 0.2 + a * 0.7),
-            pick(FIRE, 0.2 + b * 0.7),
-          );
+        // colour from a lightly blurred heat so the body reads as one
+        // continuous gradient instead of per-pixel stripes
+        const l = x > 0 ? x - 1 : x;
+        const r = x < W - 1 ? x + 1 : x;
+        const ra = y * 2 * pw;
+        const rb = ra + pw;
+        const hs =
+          (a + b) * 0.3 +
+          (heat[ra + l]! + heat[ra + r]! + heat[rb + l]! + heat[rb + r]!) * 0.1;
+        const hr = clamp((this.by - y) / (this.hf * 0.5));
+        const half = this.lw * (1.1 - 0.95 * hr);
+        const env =
+          1 - smoothstep(half * 0.4, half * 1.05, Math.abs(x - cen[y]!));
+        const u = clamp(hs / FLAME_PX) * env;
+        if (u > 0.8) {
+          // white-hot core: a solid cell
+          const c = pick(FIRE, 0.3 + u * 0.7);
+          grid.setCode(i, CH.full, c, c);
           continue;
         }
-        const h = Math.max(a, b) * 0.6 + (a + b) * 0.2;
-        if (ta || tb) {
-          // body edge: the hot half solid, the other a dim glow
-          grid.setCode(
-            i,
-            ta ? CH.upper : CH.lower,
-            pick(FIRE, 0.2 + (ta ? a : b) * 0.7),
-            pick(FIRE, 0.1 + (ta ? b : a) * 0.55),
-          );
-          continue;
-        }
-        if (h > 0.12) {
-          const v = clamp(h / FLAME_PX);
-          // glyph from the local flame shape: tips, left/right edges, body
-          const row = (y * 2 + 1) * pw;
-          const gx = heat[row + x + 1]! - heat[row + x - 1]!;
-          const c =
-            a < b * 0.45
-              ? C(v > 0.5 ? "^" : "'")
-              : gx > 0.16 + v * 0.15
-                ? C("(")
-                : gx < -0.16 - v * 0.15
-                  ? C(")")
-                  : glyphAt(WISP_CH, v);
+        if (u > 0.42) {
+          // body: shade glyphs over a darker flame background
+          const c = u > 0.66 ? CH.dark : u > 0.54 ? CH.medium : CH.light;
           grid.setCode(
             i,
             c,
-            pick(FIRE, 0.3 + v * 0.7),
-            v > 0.45 ? pick(FIRE, (v - 0.3) * 0.5) : this.under(i, m, x, y, L),
+            pick(FIRE, 0.32 + u * 0.68),
+            pick(FIRE, 0.08 + u * 0.5),
+          );
+          continue;
+        }
+        if (u > 0.1) {
+          // tongues taper upward into tips and thin strokes
+          const tip = a < b * 0.6;
+          const c = tip
+            ? C(u > 0.25 ? "^" : "'")
+            : u > 0.3
+              ? C("|")
+              : u > 0.2
+                ? C(":")
+                : C(".");
+          grid.setCode(
+            i,
+            c,
+            pick(FIRE, 0.18 + u * 0.95),
+            u > 0.3 ? pick(FIRE, u * 0.3) : this.under(i, m, x, y, L),
           );
           continue;
         }
@@ -1028,6 +1052,14 @@ export class Camp {
         continue;
       }
       if (m === M_TENT) {
+        if (this.recv[i]! < 0.5) {
+          // shadow panel: cool moonlight on the canvas and its edge
+          const c =
+            this.ch[i]! || glyphAt(CANVAS_CH, 0.35 + hash2(x, y, 8) * 0.4);
+          const edge = this.ch[i]! !== 0;
+          grid.setCode(i, c, HILL[edge ? 5 : 4]!, HILL[2]!);
+          continue;
+        }
         const c = this.ch[i]! || glyphAt(CANVAS_CH, v * 1.3);
         grid.setCode(i, c, pick(TENT, 0.1 + v), bg);
         continue;
