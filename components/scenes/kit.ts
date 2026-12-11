@@ -151,3 +151,35 @@ export const CH = {
   medium: 0x2592, // ▒
   dark: 0x2593, // ▓
 } as const;
+
+/** Row for a scene's corner readout: clear of the band's feathered edges
+ *  and the caption chips along its lower edge. */
+export const hudRow = (rows: number) => Math.round(rows * 0.72);
+
+/**
+ * Writes a small readout right-aligned to `cols - 3` on row `y`, keeping
+ * each cell's background so the scene shows through behind the letters.
+ * Call it last in a frame. Returns the column the text starts at.
+ */
+export function hud(
+  grid: {
+    cols: number;
+    rows: number;
+    bgs: Uint8Array;
+    setCode(i: number, code: number, color?: number, bg?: number): void;
+  },
+  y: number,
+  text: string,
+  color: number,
+): number {
+  const { cols, rows } = grid;
+  const x0 = cols - 3 - text.length;
+  if (y < 0 || y >= rows) return x0;
+  for (let k = 0; k < text.length; k += 1) {
+    const x = x0 + k;
+    if (x < 0 || x >= cols) continue;
+    const i = y * cols + x;
+    grid.setCode(i, text.charCodeAt(k), color, grid.bgs[i]!);
+  }
+  return x0;
+}
