@@ -65,17 +65,18 @@ test("the hero has no floating cards and no separate avatar section", async ({
   await expect(page.locator("#whoami")).toHaveCount(0);
 });
 
-test("the terminal runs on the laptop on the table, not in a card of its own", async ({
+test("the terminal runs in one floating window on the table, not in a card of its own", async ({
   page,
 }) => {
   await page.goto("/");
   const terminal = page.getByRole("region", { name: "Interactive terminal" });
   await expect(terminal).toHaveCount(1);
-  await expect(page.locator(".train .laptop-screen")).toContainText(
+  await expect(page.locator(".train .hypr-win")).toContainText(
     "visitor@shreyit",
   );
   await expect(page.locator(".train-table .terminal")).toHaveCount(1);
-  await expect(page.locator(".laptop-base")).toHaveAttribute(
+  await expect(page.locator(".laptop")).toHaveCount(0);
+  await expect(page.locator(".hypr-bar")).toHaveAttribute(
     "aria-hidden",
     "true",
   );
