@@ -144,10 +144,10 @@ function LuggageTag() {
 
 /**
  * The fold-down table under the window: a laminate top with its edge and
- * hinge brackets, one floating Hyprland-style terminal window (with a slim
- * bar above it) running the live terminal, and the ticket, clock and a
- * pour-over brewing coffee around it. All of it is decoration except what
- * is in the window.
+ * hinge brackets, an RGB gaming laptop whose screen runs one floating
+ * Hyprland-style terminal window (with a slim bar above it) with the live
+ * terminal in it, and the ticket, clock and a pour-over brewing coffee
+ * around it. All of it is decoration except what is in the window.
  */
 function Table({ screen }: { screen: ReactNode }) {
   return (
@@ -174,7 +174,7 @@ function Table({ screen }: { screen: ReactNode }) {
           </pre>
         </div>
 
-        <HyprWindow screen={screen} />
+        <Laptop screen={screen} />
 
         <div className="train-props train-props--right" aria-hidden="true">
           <Brew />
@@ -183,6 +183,98 @@ function Table({ screen }: { screen: ReactNode }) {
       <div className="train-table-edge" aria-hidden="true">
         <span className="train-table-bracket" />
         <span className="train-table-bracket" />
+      </div>
+    </div>
+  );
+}
+
+/** Keyboard rows: legend, width in key units (default 1), and a flag. */
+type Key = readonly [label: string, units?: number, kind?: "wasd"];
+const KEY_ROWS: readonly (readonly Key[])[] = [
+  [
+    ["esc"],
+    ...Array.from({ length: 12 }, (_, i) => [`f${i + 1}`] as const),
+    ["del"],
+  ],
+  [["`"], ..."1234567890-=".split("").map((k) => [k] as const), ["bksp", 2]],
+  [
+    ["tab", 1.5],
+    ["q"],
+    ["w", 1, "wasd"],
+    ..."ertyuiop[]".split("").map((k) => [k] as const),
+    ["\\", 1.5],
+  ],
+  [
+    ["caps", 1.75],
+    ["a", 1, "wasd"],
+    ["s", 1, "wasd"],
+    ["d", 1, "wasd"],
+    ..."fghjkl;'".split("").map((k) => [k] as const),
+    ["enter", 2.25],
+  ],
+  [
+    ["shift", 2.25],
+    ..."zxcvbnm,./".split("").map((k) => [k] as const),
+    ["shift", 2.75],
+  ],
+  [
+    ["ctrl", 1.25],
+    ["fn", 1.25],
+    ["\u2756", 1.25],
+    ["alt", 1.25],
+    ["", 4.5],
+    ["alt", 1.25],
+    ["ctrl", 1.25],
+    ["\u25c2"],
+    ["\u25b4\u25be"],
+    ["\u25b8"],
+  ],
+];
+
+/**
+ * An RGB gaming laptop: a flat, crisp lid whose screen shows the desktop
+ * (a dark grid wallpaper) with the Hyprland window on it, and a keyboard
+ * deck tipped back in perspective with a rainbow wave running under the
+ * keys, a light bar on its front edge and a glow on the table under it.
+ * Everything but the screen's window is aria-hidden decoration.
+ */
+function Laptop({ screen }: { screen: ReactNode }) {
+  return (
+    <div className="laptop">
+      <span className="laptop-underglow" aria-hidden="true" />
+      <div className="laptop-lid">
+        <span className="laptop-cam" aria-hidden="true" />
+        <div className="laptop-screen">
+          <HyprWindow screen={screen} />
+        </div>
+        <span className="laptop-badge" aria-hidden="true">
+          <i />
+        </span>
+      </div>
+      <div className="laptop-base" aria-hidden="true">
+        <div className="laptop-hinge" />
+        <div className="laptop-deck">
+          <div className="laptop-kb">
+            {KEY_ROWS.map((row, r) => (
+              <div key={r} className="laptop-row">
+                {row.map(([label, units = 1, kind], k) => (
+                  <span
+                    key={k}
+                    className={
+                      kind ? "laptop-key laptop-key--wasd" : "laptop-key"
+                    }
+                    style={{ flexGrow: units }}
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            ))}
+            <span className="laptop-wave" />
+          </div>
+          <span className="laptop-pad" />
+          <span className="laptop-front" />
+        </div>
       </div>
     </div>
   );

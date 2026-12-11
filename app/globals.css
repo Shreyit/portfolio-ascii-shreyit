@@ -1798,6 +1798,12 @@ button:disabled {
   justify-items: start;
 }
 
+@media (min-width: 75.0625rem) {
+  .train-table-top {
+    column-gap: 2.5rem;
+  }
+}
+
 /* Not enough table for props on both sides: the window moves left and the
    props gather on its right. */
 @media (min-width: 40.0625rem) and (max-width: 75rem) {
@@ -1809,9 +1815,11 @@ button:disabled {
       "win right";
     justify-content: center;
     align-items: end;
+    /* Room for the deck's front corners, which sit wider than the lid. */
+    column-gap: var(--space-8);
   }
 
-  .hypr {
+  .laptop {
     grid-area: win;
   }
 
@@ -1828,6 +1836,359 @@ button:disabled {
 :where(.train-props) pre {
   margin: 0;
   font: inherit;
+}
+
+/* The laptop ---------------------------------------------------------- */
+
+/* An RGB gaming laptop on the table. The lid stays flat so the screen is
+   crisp; only the keyboard deck tips back in perspective. The backlight is
+   one rainbow in Rosé Pine colours (iris, love, rose, gold, foam, pine)
+   sliding across the keys, the front light bar and the glow under it. It
+   stays dark in both themes. */
+.laptop {
+  --rgb: linear-gradient(
+    90deg,
+    #c4a7e7,
+    #eb6f92,
+    #ea9a97,
+    #f6c177,
+    #9ccfd8,
+    #3e8fb0,
+    #c4a7e7
+  );
+  --chamfer: 18px;
+  --deck-h: 17.25rem;
+  --deck-tilt: 58deg;
+  --deck-inset: 3%;
+  --base-h: 11.5rem;
+  --rgb-speed: 7s;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+/* The lid: a thin dark bezel with chamfered top corners, a rim catching
+   the light, a webcam and an angular badge on the chin. */
+.laptop-lid {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 16px 12px 20px;
+  background: linear-gradient(180deg, #4a4460, #2a2638 30%, #1c1a26);
+  clip-path: polygon(
+    var(--chamfer) 0,
+    calc(100% - var(--chamfer)) 0,
+    100% var(--chamfer),
+    100% 100%,
+    0 100%,
+    0 var(--chamfer)
+  );
+}
+
+.laptop-lid::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  background: linear-gradient(180deg, #14121b, #0b0a10);
+  clip-path: polygon(
+    calc(var(--chamfer) - 0.5px) 0,
+    calc(100% - var(--chamfer) + 0.5px) 0,
+    100% calc(var(--chamfer) - 0.5px),
+    100% 100%,
+    0 100%,
+    0 calc(var(--chamfer) - 0.5px)
+  );
+}
+
+/* Two angular accents along the bezel's top, faintly lit. */
+.laptop-lid::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 30px;
+  right: 30px;
+  height: 2px;
+  background:
+    linear-gradient(90deg, #eb6f92, transparent) 0 0 / 18% 100% no-repeat,
+    linear-gradient(270deg, #9ccfd8, transparent) 100% 0 / 18% 100% no-repeat;
+  opacity: 0.45;
+}
+
+.laptop-cam {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #5a5a78, #0a0a12 60%);
+  box-shadow: 0 0 0 1px #24212f;
+}
+
+.laptop-cam::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 12px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #9ccfd8;
+  opacity: 0.6;
+}
+
+/* The desktop: a near-black wallpaper with a faint grid and a little iris
+   light from the top, the waybar and the window on it. */
+.laptop-screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  background:
+    radial-gradient(
+      ellipse 70% 50% at 50% 0%,
+      rgb(196 167 231 / 0.09),
+      transparent 70%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgb(196 167 231 / 0.045) 0 1px,
+      transparent 1px 22px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(196 167 231 / 0.045) 0 1px,
+      transparent 1px 22px
+    ),
+    #0c0b13;
+  box-shadow: inset 0 0 0 1px #000;
+}
+
+/* A trapezoid notch on the chin with a small two-wing logo in it. */
+.laptop-badge {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 76px;
+  height: 11px;
+  margin-left: -38px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #2c283a, #1a1724);
+  clip-path: polygon(0 100%, 10px 0, calc(100% - 10px) 0, 100% 100%);
+}
+
+.laptop-badge i {
+  width: 22px;
+  height: 5px;
+  background: var(--rgb) 0 0 / 200% 100%;
+  clip-path: polygon(0 0, 42% 0, 50% 60%, 58% 0, 100% 0, 62% 100%, 38% 100%);
+  opacity: 0.85;
+  animation: laptop-slide var(--rgb-speed) linear infinite;
+}
+
+/* The base: a perspective box holding the deck; its own height is what
+   the tipped deck covers on screen. */
+.laptop-base {
+  position: relative;
+  width: 100%;
+  height: var(--base-h);
+  perspective: 1700px;
+  perspective-origin: 50% 0;
+}
+
+/* The hinge: a dark barrel with vent slats, warm light behind them. */
+.laptop-hinge {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 9%;
+  right: 9%;
+  height: 9px;
+  border-radius: 0 0 5px 5px;
+  background:
+    repeating-linear-gradient(90deg, #0a0910 0 3px, transparent 3px 6px),
+    linear-gradient(
+      90deg,
+      rgb(235 111 146 / 0.35),
+      rgb(196 167 231 / 0.45),
+      rgb(156 207 216 / 0.35)
+    ),
+    #12101a;
+  box-shadow:
+    inset 0 2px 0 #08070c,
+    0 2px 0 #24212f;
+}
+
+.laptop-deck {
+  position: absolute;
+  top: 0;
+  left: var(--deck-inset);
+  right: var(--deck-inset);
+  height: var(--deck-h);
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 14px;
+  padding: 22px 5% 0;
+  border-radius: 4px 4px 14px 14px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 12%),
+    linear-gradient(180deg, #1e1b29, #14121b);
+  box-shadow:
+    inset 0 0 0 1px #2c2838,
+    inset 0 -2px 0 #3a3550;
+  transform: rotateX(var(--deck-tilt));
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+}
+
+/* Keys over a lit plate, and one rainbow layer multiplied over the lot,
+   so the legends and the gaps take its colour and the dark caps stay
+   dark. */
+.laptop-kb {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 5px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #8e88a6;
+  box-shadow: 0 0 0 2px #0c0b12;
+}
+
+.laptop-row {
+  display: flex;
+  gap: 4px;
+  height: 27px;
+}
+
+.laptop-row:first-child {
+  height: 15px;
+}
+
+.laptop-key {
+  flex-basis: 0;
+  min-width: 0;
+  padding: 3px 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #2a2735, #1a1822);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    inset 0 -2px 0 rgb(0 0 0 / 0.35);
+  color: #e6e0f6;
+  font: 600 9px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+.laptop-row:first-child .laptop-key {
+  padding-block: 2px;
+  font-size: 7px;
+}
+
+.laptop-wave {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background: var(--rgb) 0 0 / 50% 100% repeat-x;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  animation: laptop-wave var(--rgb-speed) linear infinite;
+}
+
+@keyframes laptop-wave {
+  to {
+    translate: -50% 0;
+  }
+}
+
+/* WASD sit above the wave in a steady gold. */
+.laptop-key--wasd {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, #332a2a, #211b1e);
+  box-shadow:
+    inset 0 0 0 1px rgb(246 193 119 / 0.75),
+    0 0 6px rgb(246 193 119 / 0.35);
+  color: #f6c177;
+}
+
+/* The trackpad, with a thin rainbow rim drifting along it. */
+.laptop-pad {
+  width: 36%;
+  height: 3.75rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background:
+    linear-gradient(180deg, #1f1c29, #17151f) padding-box,
+    var(--rgb) 0 0 / 200% 100% border-box;
+  opacity: 0.9;
+  animation: laptop-slide-pad var(--rgb-speed) linear infinite;
+}
+
+@keyframes laptop-slide-pad {
+  to {
+    background-position:
+      0 0,
+      -200% 0;
+  }
+}
+
+/* The front edge, folded down towards the viewer, with the light bar. */
+.laptop-front {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 16px;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(180deg, #1a1823, #0b0a10);
+  transform: rotateX(-90deg);
+  transform-origin: 50% 0;
+}
+
+.laptop-front::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 7%;
+  right: 7%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rgb) 0 0 / 200% 100%;
+  opacity: 0.85;
+  animation: laptop-slide var(--rgb-speed) linear infinite;
+}
+
+@keyframes laptop-slide {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* The glow the keyboard throws on the table: the same rainbow, faded to
+   an ellipse by a mask (no blur). */
+.laptop-underglow {
+  position: absolute;
+  z-index: -1;
+  left: -4%;
+  right: -4%;
+  bottom: -30px;
+  height: calc(var(--base-h) + 40px);
+  background: var(--rgb) 0 0 / 200% 100%;
+  -webkit-mask: radial-gradient(closest-side, #000 20%, transparent);
+  mask: radial-gradient(closest-side, #000 20%, transparent);
+  opacity: 0.5;
+  animation: laptop-slide var(--rgb-speed) linear infinite;
+  pointer-events: none;
 }
 
 /* The terminal window ------------------------------------------------- */
@@ -2132,7 +2493,9 @@ button:disabled {
 }
 
 /* The bar and the percentage step together: eleven frames from 0 to 100,
-   then a pause at 100 before it pours again. */
+   then a pause at 100 before it pours again. At rest (no animation, or
+   one that a tool has cancelled) both show the finished install, never an
+   empty bar at 0%. */
 .train-bar,
 .train-pct {
   display: inline-block;
@@ -2159,6 +2522,7 @@ button:disabled {
 }
 
 .train-pct > span {
+  translate: -40ch 0;
   animation: train-count 4s infinite;
 }
 
@@ -2263,7 +2627,66 @@ button:disabled {
   }
 
   .hypr {
-    --gap: 0px;
+    --gap: 4px;
+  }
+
+  /* The laptop takes the full width with a shallower deck: smaller keys,
+     no legends on the function row, a slimmer trackpad. */
+  .laptop {
+    --chamfer: 12px;
+    --deck-h: 10.5rem;
+    --deck-tilt: 56deg;
+    --deck-inset: 7%;
+    --base-h: 7.5rem;
+  }
+
+  .laptop-lid {
+    padding: 13px 6px 16px;
+  }
+
+  .laptop-deck {
+    gap: 9px;
+    padding-top: 16px;
+  }
+
+  .laptop-kb,
+  .laptop-row {
+    gap: 2px;
+  }
+
+  .laptop-kb {
+    padding: 3px;
+  }
+
+  .laptop-row {
+    height: 15px;
+  }
+
+  .laptop-row:first-child {
+    height: 8px;
+  }
+
+  .laptop-key {
+    padding: 2px;
+    border-radius: 2px;
+    font-size: 6px;
+  }
+
+  .laptop-row:first-child .laptop-key {
+    font-size: 0;
+  }
+
+  .laptop-pad {
+    height: 2.25rem;
+  }
+
+  .laptop-front {
+    height: 10px;
+  }
+
+  .laptop-front::before {
+    top: 3px;
+    height: 2px;
   }
 
   .hypr-win {
@@ -2286,17 +2709,19 @@ button:disabled {
   .train-bar > span,
   .train-pct > span,
   .train-colon,
-  .train-spin > span {
+  .train-spin > span,
+  .laptop-wave,
+  .laptop-pad,
+  .laptop-front::before,
+  .laptop-underglow,
+  .laptop-badge i {
     animation: none;
   }
 
-  /* Still: the cup is poured and the install has finished. */
+  /* Still: the cup is poured, the install has finished (the bar's resting
+     state) and the backlight holds one frame of the rainbow. */
   .train-drip {
     display: none;
-  }
-
-  .train-pct > span {
-    translate: -40ch 0;
   }
 }
 
