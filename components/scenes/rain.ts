@@ -10,6 +10,8 @@ import type { AsciiScene, PointerInput } from "@/components/ascii/engine/scene";
 import {
   SceneColors,
   bayer8,
+  hud,
+  hudRow,
   clamp,
   hash2,
   noise2,
@@ -37,13 +39,13 @@ const RAMPS: [readonly string[], number][] = [
   [
     [
       "#03040b",
-      "#080a1c",
-      "#10112e",
-      "#1a173f",
-      "#29204f",
-      "#3e2b61",
-      "#8a80c0",
-      "#d8d4ff",
+      "#090b1f",
+      "#141634",
+      "#22194a",
+      "#3a1f5c",
+      "#5c2768",
+      "#8e3c78",
+      "#d890b8",
     ],
     12,
   ],
@@ -81,6 +83,7 @@ const RAMPS: [readonly string[], number][] = [
   [["#9a8cff", "#e0dcff", "#ffffff"], 3],
   [["#3a0810", "#a01a2a", "#ff4050"], 3],
 ];
+const HUD = pal.add("#545a7c");
 const LUT = new Uint8Array(NF * 16);
 const FN = new Uint8Array(NF);
 RAMPS.forEach(([stops, n], f) => {
@@ -146,6 +149,9 @@ export class City {
   bBgF = new Uint8Array(0);
   bBgL = new Float32Array(0);
   cone = new Float32Array(0); // lamp light, static
+  skyV = new Float32Array(0); // sky level per row
+  halo = new Float32Array(0); // round glow around the lamp head
+  strikes = 0;
   roof = new Int16Array(0); // per layer collision row (R = none)
   front = new Int16Array(0); // awnings + lamp head, for drops in front of facades
   puddle = new Float32Array(0);
@@ -235,7 +241,9 @@ export class City {
     this.C = C;
     this.R = R;
     this.N = N;
-    const st = R - Math.max(5, Math.round(R * 0.2));
+    // the street sits high enough that its reflections clear the band's
+    // feathered lower edge
+    const st = R - Math.max(5, Math.round(R * 0.28));
     this.st = st;
     this.S = R - st - 1;
     this.layer = new Int8Array(N).fill(-1);
@@ -245,6 +253,7 @@ export class City {
     this.bBgF = new Uint8Array(N).fill(NONE);
     this.bBgL = new Float32Array(N);
     this.cone = new Float32Array(N);
+    this.halo = new Float32Array(N);
     this.isLet = new Uint8Array(N);
     this.cChar = new Uint16Array(N);
     this.cFam = new Uint8Array(N);
@@ -269,9 +278,12 @@ export class City {
     this.boltT = 0;
     const lr = rng(4242); // the city itself never changes between runs
 
-    // sky: indigo deepening upward, a purple city glow on the horizon
+    // sky: indigo deepening upward, a magenta city glow on the horizon
+    const skyV = (y: number) => 0.1 + 0.72 * Math.pow(Math.min(1, y / st), 1.1);
+    this.skyV = new Float32Array(R);
+    for (let y = 0; y < R; y += 1) this.skyV[y] = skyV(y);
     for (let y = 0; y < st; y += 1) {
-      const v = 0.04 + 0.58 * Math.pow(Math.min(1, y / (st * 0.75)), 1.6);
+      const v = skyV(y);
       for (let x = 0; x < C; x += 1) {
         const i = y * C + x;
         this.bBgF[i] = SKY;
@@ -280,11 +292,11 @@ export class City {
       }
     }
 
-    // far towers: fogged toward the haze, sparse dim windows
+    // far towers: silhouettes in the glow, fogged toward their base
     let x = -1;
     while (x < C) {
       const w = 3 + Math.floor(lr() * 5);
-      let top = Math.round(R * (0.27 + lr() * 0.2));
+      let top = Math.round(R * (0.2 + lr() * 0.18));
       const spire = lr() < 0.14 && x > 2 && x < C - 4;
       if (spire) top -= Math.round(R * 0.08);
       this.block(x, w, top, 0, 0.4 + lr() * 0.06);
@@ -304,16 +316,35 @@ export class City {
       x += w + (lr() < 0.3 ? 1 : 0);
     }
 
-    // mid blocks: less fog, a regular grid of windows
+    // mid blocks: slate, a lit roof edge, a regular grid of windows
     x = -2;
     while (x < C) {
       const w = 5 + Math.floor(lr() * 8);
-      const top = Math.round(R * (0.43 + lr() * 0.16));
-      this.block(x, w, top, 1, 0.2 + lr() * 0.12);
-      const odds = 0.25 + lr() * 0.35;
-      for (let yy = top + 1; yy < st - 1; yy += 2) {
+      const top = Math.round(R * (0.33 + lr() * 0.16));
+      this.block(x, w, top, 1, 0.24 + lr() * 0.1);
+      for (let xx = Math.max(0, x); xx < Math.min(C, x + w); xx += 1)
+        this.put(xx, top, UPH, BLD, 0.42 + 0.08 * hash2(xx, top, 2), 1);
+      if (lr() < 0.45 && w > 6 && top >= 3) {
+        // a rooftop mast or water tank
+        const ax = x + 2 + Math.floor(lr() * (w - 4));
+        if (lr() < 0.5) {
+          this.put(ax, top - 1, c("|"), BLD, 0.45, 1);
+          this.put(ax, top - 2, c("|"), BLD, 0.4, 1);
+          if (this.nRed < 8 && ax >= 0 && ax < C)
+            this.redI[this.nRed++] = (top - 3) * C + ax;
+        } else {
+          for (let k = 0; k < 3; k += 1) {
+            this.put(ax + k, top - 1, BLK, BLD, 0.2, 1);
+            this.put(ax + k, top - 2, LOH, BLD, 0.3, 1);
+          }
+        }
+      }
+      const odds = 0.35 + lr() * 0.35;
+      for (let yy = top + 2; yy < st - 1; yy += 2) {
         for (let xx = x + 1; xx < x + w - 1; xx += 2) {
-          if (hash2(xx, yy, 21) < odds) this.addWin(xx, yy, 1, 1, LOH);
+          const n = this.nWin;
+          this.addWin(xx, yy, 1, 1, LOH);
+          if (this.nWin > n && hash2(xx, yy, 21) >= odds) this.wLit[n] = 0;
         }
       }
       x += w + (lr() < 0.45 ? 1 + Math.floor(lr() * 3) : 0);
@@ -337,19 +368,7 @@ export class City {
       for (let xx = 2; xx + 1 < lw - 5; xx += 3) this.addWin(xx, yy, 2, 2, BLK);
     }
     // shopfront: warm interior, a striped awning above it
-    for (let yy = st - 3; yy < st; yy += 1) {
-      for (let xx = 1; xx < lw - 2; xx += 1) {
-        const door = xx === lw - 4;
-        this.put(
-          xx,
-          yy,
-          door ? SH2 : hash2(xx, yy, 5) < 0.2 ? SH2 : SH1,
-          WARM,
-          door ? 0.2 : 0.42,
-          2,
-        );
-      }
-    }
+    this.interior(1, lw - 2, st - 3, [lw - 4], RED, 0.36);
     for (let xx = 0; xx < lw; xx += 1) {
       this.put(
         xx,
@@ -374,19 +393,7 @@ export class City {
     this.sign("HOTEL", rx + 2, rTop + 2, true, CYAN);
     const barX = rx + Math.max(4, ((C - rx) >> 1) - 1);
     this.sign("BAR", barX, st - 5, false, PINK);
-    for (let yy = st - 3; yy < st; yy += 1) {
-      for (let xx = rx + 3; xx < C - 1; xx += 1) {
-        const door = xx === rx + 4 || xx === rx + 5;
-        this.put(
-          xx,
-          yy,
-          door ? BLK : SH1,
-          door ? BLD : WARM,
-          door ? 0.02 : 0.3,
-          2,
-        );
-      }
-    }
+    this.interior(rx + 3, C - 1, st - 3, [rx + 4, rx + 5], PINK, 0.3);
 
     // kiosk in the middle: low, bright, "OPEN"
     const k0 = Math.round(C * 0.43);
@@ -394,10 +401,7 @@ export class City {
     const kTop = st - 6;
     this.block(k0, k1 - k0, kTop, 2, 0.14);
     for (let xx = k0; xx < k1; xx += 1) this.put(xx, kTop, LOH, BLD, 0.3, 2);
-    for (let yy = st - 3; yy < st - 1; yy += 1) {
-      for (let xx = k0 + 2; xx < k1 - 2; xx += 1)
-        this.put(xx, yy, SH1, WARM, 0.5, 2);
-    }
+    this.interior(k0 + 2, k1 - 2, st - 3, [], AMBER, 0.44);
     this.sign("OPEN", ((k0 + k1) >> 1) - 2, kTop + 2, false, AMBER);
 
     // streetlamp: pole, arm, a bulb whose cone lights the rain
@@ -406,7 +410,7 @@ export class City {
     this.lampX = lampX;
     this.lampTop = lampTop;
     for (let y = lampTop + 1; y < st; y += 1)
-      this.put(lampX, y, 0x258c, ROAD, 0.75, 2);
+      this.put(lampX, y, 0x258c, ROAD, 0.9, 2);
     this.put(lampX, lampTop, c("."), ROAD, 0.72, 2);
     for (let xx = lampX - 6; xx < lampX; xx += 1) {
       this.put(xx, lampTop, LOH, ROAD, xx === lampX - 6 ? 0.55 : 0.8, 2);
@@ -444,6 +448,7 @@ export class City {
         const g = 0.9 / (1 + d2 * 0.35);
         const i = y * C + xx;
         if (g > this.cone[i]!) this.cone[i] = g;
+        this.halo[i] = g;
       }
     }
 
@@ -474,6 +479,45 @@ export class City {
     this.layer[i] = lay;
   }
 
+  /** A lit ground floor: lanterns, diners in silhouette, a counter. */
+  private interior(
+    x0: number,
+    x1: number,
+    y0: number,
+    doors: number[],
+    lamp: number,
+    lvl: number,
+  ) {
+    const { C, st } = this;
+    for (let yy = y0; yy < st; yy += 1) {
+      const row = yy - y0;
+      for (let xx = Math.max(0, x0); xx < Math.min(C, x1); xx += 1) {
+        const i = yy * C + xx;
+        const door = doors.includes(xx);
+        const q = hash2(xx, 7, 91 + x0);
+        let ch = SP;
+        let f = BLD;
+        let l = 0.05;
+        if (door) ch = BLK;
+        else if (row === 0 && (xx - x0) % 5 === 2) {
+          ch = c("o");
+          f = lamp;
+          l = 0.85;
+        } else if ((xx - x0) % 9 === 0 && row < 2)
+          ch = 0x2502; // │ mullion
+        else if (q < 0.24 && row === 1)
+          ch = LOH; // a head
+        else if (q < 0.24 && row === 2)
+          ch = BLK; // shoulders
+        else if (row === 2) ch = UPH; // the counter
+        this.put(xx, yy, ch, f, l, 2);
+        this.bBgF[i] = WARM;
+        // brightest under the lanterns, dimmer toward the counter
+        this.bBgL[i] = lvl - 0.07 * row + 0.05 * hash2(xx, yy, 5);
+      }
+    }
+  }
+
   /** A building slab from `top` down to the curb, fogged by depth. */
   private block(x0: number, w: number, top: number, lay: number, lvl: number) {
     const { C, st } = this;
@@ -483,14 +527,20 @@ export class City {
       for (let y = Math.max(0, top); y < st; y += 1) {
         const i = y * C + x;
         // ground fog thickens toward the street on the far layers
-        const fog =
-          lay < 2 ? 0.1 * (2 - lay) * 0.5 * smoothstep(top, st, y) : 0;
+        const fz = smoothstep(top - 2, st + 2, y);
         this.layer[i] = lay;
         this.bChar[i] = SP;
         this.bFam[i] = BLD;
         this.bLvl[i] = 0;
-        this.bBgF[i] = BLD;
-        this.bBgL[i] = lvl + fog;
+        if (lay === 0) {
+          // haze: a shade darker than the sky behind, melting into it below
+          const sv = this.skyV[y]!;
+          this.bBgF[i] = SKY;
+          this.bBgL[i] = sv * (0.62 + 0.1 * lvl) + sv * 0.3 * fz * fz;
+        } else {
+          this.bBgF[i] = BLD;
+          this.bBgL[i] = lvl + (lay === 1 ? 0.16 * fz * fz : 0);
+        }
       }
     }
   }
@@ -674,6 +724,7 @@ export class City {
       }
     }
     this.flash = 1;
+    this.strikes += 1;
     this.boltT = 0.1;
     this.restrikeT = r() < 0.6 ? 0.13 + r() * 0.12 : 0;
     this.thunderT = 0.45 + r() * 1.3;
@@ -936,8 +987,15 @@ export class City {
             noise2((x - drift) * 0.035, y * 0.2, 5) * 0.7 +
             noise2((x - drift * 1.6) * 0.1, y * 0.45, 6) * 0.3;
           // cloud bellies lit from below by the city, ordered-dithered
-          const cl = smoothstep(0.45, 0.75, n) * (0.06 + 0.1 * (1 - fy));
-          cBgL[i] = cBgL[i]! + cl + (bayer8(x, y) - 0.5) * 0.085;
+          const cd = smoothstep(0.42, 0.78, n);
+          const cl = cd * (0.08 + 0.12 * (1 - fy));
+          cBgL[i] = cBgL[i]! + cl + (bayer8(x, y) - 0.5) * 0.06;
+          if (cd > 0.25) {
+            // the cloud's texture, brighter where it is thicker
+            cChar[i] = cd > 0.75 ? c(":") : cd > 0.5 ? c(".") : c("`");
+            cFam[i] = SKY;
+            cLvl[i] = cBgL[i]! + 0.12 + 0.1 * cd;
+          }
         } else if (lay < 2) {
           const n = noise2((x - drift * 0.7) * 0.06, y * 0.25 + t * 0.05, 8);
           cBgL[i] = cBgL[i]! + (lay === 0 ? 0.1 : 0.06) * (n - 0.4);
@@ -959,11 +1017,11 @@ export class City {
       const i0 = this.wI[k]!;
       const lay = this.wLay[k]!;
       if (!this.wLit[k]) {
-        if (lay === 2)
+        if (lay > 0)
           for (let q = 0; q < this.wW[k]!; q += 1) {
-            cChar[i0 + q] = SH1;
+            cChar[i0 + q] = lay === 2 ? SH1 : this.wCh[k]!;
             cFam[i0 + q] = BLD;
-            cLvl[i0 + q] = 0.3;
+            cLvl[i0 + q] = lay === 2 ? 0.3 : 0.48;
           }
         continue;
       }
@@ -1023,8 +1081,22 @@ export class City {
             cBgF[i] = f;
             cBgL[i] = Math.min(0.36, a * 0.6);
           }
-        } else if (layer[i]! < 2) {
+        } else if (layer[i]! < 2 || cFam[i] === BLD) {
           // warm haze in the cone, lifted over whatever is behind it
+          const g = this.halo[i]!;
+          if (g > 0.14 && !this.isLet[i]) {
+            // a soft dithered glow around the bulb, solid only up close
+            if (g > 0.5 && cBgF[i] !== NONE) {
+              cBgF[i] = AMBER;
+              cBgL[i] = 0.18;
+            }
+            if (cChar[i] === SP || cFam[i] === BLD || cFam[i] === SKY) {
+              cChar[i] = g > 0.45 ? SH2 : SH1;
+              cFam[i] = AMBER;
+              cLvl[i] = 0.18 + g * 0.45;
+              continue;
+            }
+          }
           if (a * 0.35 > bayer8(x * 3, y * 5) && cChar[i] === SP) {
             cChar[i] = c(".");
             cFam[i] = AMBER;
@@ -1044,11 +1116,14 @@ export class City {
       cBgL[i] = 0.3;
     }
 
-    // road: mirrored, ripple-bent reflections; puddles mirror, asphalt smears
+    // road: mirrored, ripple-bent reflections. Puddles mirror the street
+    // above (sky glow, walls, neon) as colour; wet asphalt smears the lights
+    // into vertical streaks; the lamp pools amber on both.
     const { h, puddle } = this;
     for (let j = 0; j < S; j += 1) {
       const y = st + 1 + j;
       const fr = 1.05 - 0.45 * (j / Math.max(1, S - 1)); // grazing rows reflect more
+      const sheen = 0.2 - 0.1 * (j / Math.max(1, S - 1));
       for (let x = 0; x < C; x += 1) {
         const i = y * C + x;
         const wi = j * C + x;
@@ -1057,64 +1132,68 @@ export class City {
         const gy =
           (j < S - 1 ? h[wi + C]! : h[wi]!) - (j > 0 ? h[wi - C]! : h[wi]!);
         const pd = puddle[wi]!;
+        const wet = pd > 0.5;
         const m = Math.abs(gx) + Math.abs(gy);
         let sy = st - 1 - Math.round(j * 1.15 + gy * 2);
-        if (pd < 0.5) sy -= Math.floor(hash2(x, y, 13) * 3); // rough asphalt smears vertically
+        if (!wet) sy -= Math.floor(hash2(x, y, 13) * 3); // rough asphalt smears vertically
         if (sy < 0) sy = 0;
         let sxp = x + Math.round(gx * (2 + 3 * pd));
         sxp = sxp < 0 ? 0 : sxp >= C ? C - 1 : sxp;
         const si = sy * C + sxp;
-        const rs = (0.3 + 0.45 * pd) * fr;
+        const rs = (0.32 + 0.45 * pd) * fr;
         const sf = cFam[si]!;
         const lamp = lAmt[i]!;
-        // background: puddles show the sky and buildings, asphalt stays dark
         const sbf = cBgF[si]!;
-        cBgF[i] = ROAD;
-        cBgL[i] = (pd > 0.5 ? 0.1 : 0.2) + 0.3 * lamp;
-        if (pd > 0.5 && sbf === SKY && cBgL[si]! > 0.25) {
-          // open sky mirrored in a puddle
-          cBgF[i] = SKY;
-          cBgL[i] = cBgL[si]! * 0.6;
+        // background: puddles mirror the colour above, asphalt keeps a sheen
+        if (wet && sbf !== NONE) {
+          cBgF[i] = sbf;
+          cBgL[i] = cBgL[si]! * (0.55 + 0.25 * fr) - 0.02 * m;
+        } else {
+          cBgF[i] = ROAD;
+          cBgL[i] = sheen;
+        }
+        if (lamp > 0.4 && wet) {
+          cBgF[i] = AMBER;
+          cBgL[i] = 0.15;
         }
         const sl = cLvl[si]! * rs;
-        if (EMIT[sf] && sl > (pd > 0.5 ? 0.07 : 0.14) && cChar[si] !== SP) {
-          cChar[i] =
-            pd > 0.5
-              ? m < 0.12
-                ? c("=")
-                : m < 0.45
-                  ? c("~")
-                  : c("-")
-              : c(m < 0.3 ? ":" : "|");
+        if (EMIT[sf] && sl > (wet ? 0.07 : 0.14) && cChar[si] !== SP) {
+          cChar[i] = wet
+            ? m < 0.15
+              ? c("=")
+              : m < 0.5
+                ? c("~")
+                : c("-")
+            : c(m < 0.3 ? (hash2(x, y, 3) < 0.5 ? "|" : ":") : "!");
           cFam[i] = sf;
           cLvl[i] = sl * (1 + Math.min(0.6, m));
+          if (wet) {
+            cBgF[i] = sf;
+            cBgL[i] = Math.min(0.3, sl * 0.35);
+          }
+        } else if (EMIT[sbf] && cBgL[si]! * rs > 0.1) {
+          cChar[i] = wet
+            ? c(m < 0.3 ? "=" : "~")
+            : c(hash2(x, y, 3) < 0.6 ? "|" : ":");
+          cFam[i] = sbf;
+          cLvl[i] = cBgL[si]! * rs * 1.7;
         } else if (lamp > 0.12) {
-          cChar[i] =
-            pd > 0.5
-              ? m < 0.25
-                ? c("-")
-                : c("~")
-              : c(hash2(x, y, 19) < 0.5 ? "." : ",");
+          cChar[i] = wet
+            ? m < 0.3
+              ? c("-")
+              : c("~")
+            : c(hash2(x, y, 19) < 0.5 ? "." : ",");
           cFam[i] = AMBER;
           cLvl[i] = lamp * (0.35 + 0.4 * pd) + 0.3 * m;
-        } else if (m > 0.6 && pd > 0.3) {
-          cChar[i] = c("~");
+        } else if (m > 0.8) {
+          cChar[i] = c(m > 1.4 ? "~" : "-");
           cFam[i] = RAIN;
-          cLvl[i] = 0.15 + 0.3 * m;
+          cLvl[i] = 0.1 + 0.2 * m;
         } else {
           const q = hash2(x, y, 23);
-          cChar[i] =
-            pd > 0.5
-              ? SP
-              : q < 0.12
-                ? c(".")
-                : q < 0.18
-                  ? c(",")
-                  : q < 0.21
-                    ? c("_")
-                    : SP;
+          cChar[i] = wet ? SP : q < 0.1 ? c(".") : q < 0.14 ? c(",") : SP;
           cFam[i] = ROAD;
-          cLvl[i] = 0.55;
+          cLvl[i] = 0.5;
         }
       }
     }
@@ -1214,6 +1293,8 @@ export class City {
         grid.setCode(y * C + x, ch, fg, bg);
       }
     }
+    const mmh = Math.round(clamp(p.rain ?? 0.6) * 22 * this.gust);
+    hud(grid, hudRow(R), `mm/h ${mmh}  strikes ${this.strikes}`, HUD);
   }
 
   /** True when every float in the sim is finite (tests). */
