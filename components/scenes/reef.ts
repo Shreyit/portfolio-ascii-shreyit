@@ -576,7 +576,7 @@ export class Reef {
           sx -= dx * s;
           sy -= dy * s;
         }
-        const w = fgrp[j] === fgrp[i] ? 1 : 0.12; // schools keep together
+        const w = fgrp[j] === fgrp[i] ? 1 : 0.02; // schools keep apart
         ax += fvx[j]! * w;
         ay += fvy[j]! * w;
         cx += dx * w;
@@ -603,10 +603,10 @@ export class Reef {
       const g = fgrp[i]!;
       const gy = midY + (((g * 5) % SCHOOLS) / (SCHOOLS - 1) - 0.5) * hpx * 0.2;
       ey += (gy - yi) * 0.16;
-      const gx =
-        cols *
-        (0.5 + 0.4 * Math.sin(this.t * 0.05 + (g * 2 * Math.PI) / SCHOOLS));
-      ex += clamp((gx - xi) * 0.4, -9, 9);
+      // each school owns a lane of the reef and drifts within it
+      const lane = (g + 0.5) / SCHOOLS;
+      const gx = cols * (lane + 0.1 * Math.sin(this.t * 0.07 + g * 1.7));
+      ex += clamp((gx - xi) * 0.7, -16, 16);
       // wander, so the school never settles
       ex += (noise2(i * 3.1, this.t * 0.4, 21) - 0.5) * 14;
       ey += (noise2(i * 3.1, this.t * 0.4, 22) - 0.5) * 8;
@@ -1160,8 +1160,8 @@ export class Reef {
     }
     // bell: a half-ellipse rasterised in half-rows, wide and flat when
     // relaxed, narrow and tall when contracted; scalloped rim below
-    const rx = 7.5 * (0.55 + 0.45 * sc);
-    const ry = 5.5 * (1.5 - 0.5 * sc);
+    const rx = 9 * (0.6 + 0.4 * sc);
+    const ry = 7 * (1.4 - 0.4 * sc);
     const bx0 = this.jx + 0.5;
     const by0 = this.jy + 4.5; // rim line, px
     const inBell = (x: number, py: number) => {
@@ -1180,37 +1180,44 @@ export class Reef {
         const bot = inBell(x, r * 2 + 1);
         if (!top && !bot) continue;
         const i = r * cols + x;
-        const u = Math.abs(x + 0.5 - bx0) / rx;
-        // the dome is lighter on top, rim-lit at the edge
-        const shade = (r * 2 + 1 - (by0 - ry)) / ry; // 0 top → 1 rim
+        const ux = (x + 0.5 - bx0) / rx;
+        const vy = (r * 2 + 1 - by0) / ry; // -1 crown → 0 rim
+        const rd = Math.sqrt(ux * ux + vy * vy);
         if (top && bot) {
-          const edge = !inBell(x - 1, r * 2 + 1) || !inBell(x + 1, r * 2 + 1);
-          const ring = Math.abs(u - 0.45) < 0.12 && shade > 0.45;
+          // translucent dome: the membrane is seen edge-on near the outline
+          // (bright), face-on in the middle (the water shows through); a
+          // highlight sits on the crown and a ring of gonads glows inside
+          const hl = clamp(1 - Math.hypot(ux + 0.25, vy + 0.7) * 2.2);
+          const mem = clamp((rd - 0.45) / 0.55) ** 2;
+          const bright = clamp(mem * 0.85 + hl * 0.9);
+          const ring = Math.abs(rd - 0.55) < 0.1 && vy > -0.6;
           const lit = ring && (x + spin) % 3 === 0;
-          const ch = edge
-            ? x + 0.5 < bx0
-              ? 40
-              : 41
-            : ring
-              ? lit
-                ? 0x2218
-                : 0xb7
-              : shade < 0.35
-                ? (x + r) % 3 === 0
-                  ? 0x2219
-                  : 32
-                : 32;
-          this.putB(
-            x,
-            r,
-            ch,
-            JELLY[edge ? 3 : lit ? 4 : shade < 0.35 ? 3 : 2]!,
-            JELLY[shade < 0.5 && u < 0.6 ? 1 : 0]!,
-          );
+          let ch: number;
+          let col: number;
+          if (ring) {
+            ch = lit ? 0x2218 : 0xb7;
+            col = JELLY[lit ? 4 : 3]!;
+          } else {
+            const th = bayer8(x, r);
+            ch =
+              bright > 0.75
+                ? CH.medium
+                : bright > 0.45
+                  ? CH.light
+                  : bright > 0.2 + th * 0.2
+                    ? 0x2219
+                    : bright > 0.08 + th * 0.2
+                      ? 0xb7
+                      : 32;
+            col = pick(JELLY, 0.25 + bright * 0.75);
+          }
+          // the rim of the membrane tints the water; the middle stays clear
+          const keep = this.bg[i]!;
+          this.putB(x, r, ch, col, rd > 0.8 ? JELLY[0]! : keep);
         } else {
-          // half-cell edge of the dome over the water
+          // half-cell outline of the dome over the water
           this.code[i] = top ? CH.upper : CH.lower;
-          this.fg[i] = JELLY[shade < 0.4 ? 2 : 1]!;
+          this.fg[i] = JELLY[vy < -0.6 ? 4 : vy < -0.25 ? 3 : 1]!;
         }
       }
     }
