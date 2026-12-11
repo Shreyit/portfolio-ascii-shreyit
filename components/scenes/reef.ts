@@ -8,10 +8,13 @@ import type { AsciiGrid } from "@/components/ascii/engine/grid";
 import type { AsciiScene, PointerInput } from "@/components/ascii/engine/scene";
 import {
   SceneColors,
+  CH,
   bayer8,
   clamp,
   fbm,
   hash2,
+  hud,
+  hudRow,
   noise2,
   pick,
   rng,
@@ -22,8 +25,8 @@ import type { SceneDef, SceneParams } from "./types";
 const pal = new SceneColors();
 /** Water body, deep navy → teal → aqua (used as cell background). */
 const WATER = pal.ramp(
-  ["#030814", "#061527", "#0a2840", "#0e4258", "#17606f", "#2a8590"],
-  22,
+  ["#02060f", "#051325", "#08243c", "#0c3a54", "#125a6c", "#21808c", "#3fa6a8"],
+  18,
 );
 /** Suspended specks and ray dust, dim → bright. */
 const DUST = pal.ramp(["#1d4a60", "#3f8a98", "#7cc6c6", "#c4efe6"], 6);
@@ -34,8 +37,8 @@ const SAND = pal.ramp(
   ["#5e5140", "#8b7a5e", "#c2ad86", "#ecdcb2", "#fff6da"],
   6,
 );
-const ROCK_BG = pal.add("#10151c");
-const ROCK = pal.ramp(["#262f3a", "#3d4a56", "#5f6e78", "#8fa0a6"], 4);
+const ROCK_BG = pal.add("#0b1418");
+const ROCK = pal.ramp(["#1a2a30", "#2b4446", "#476556", "#7c9a78"], 4);
 const CORAL_PINK = pal.ramp(["#8a3150", "#d9587e", "#ff9ab4"], 3);
 const CORAL_ORANGE = pal.ramp(["#8f3d1e", "#e2733a", "#ffb070"], 3);
 const KELP = pal.ramp(
@@ -48,9 +51,11 @@ const FISH = [
   pal.ramp(["#3c5672", "#8fb4d4", "#e2f0ff"], 3), // silver-blue
 ] as const;
 const JELLY = pal.ramp(
-  ["#4a2a66", "#8a4aa8", "#c878d0", "#f2a6e0", "#ffe0f6"],
+  ["#6a3a8e", "#a75cc6", "#dc8ee0", "#f8bce8", "#fff2fb"],
   5,
 );
+const CORAL_VIOLET = [JELLY[1]!, JELLY[2]!, JELLY[3]!] as const;
+const HUD = DUST[1]!;
 const BUBBLE = pal.ramp(["#5aa8b8", "#a6e6ec", "#f0ffff"], 3);
 
 // ------------------------------------------------------------------ glyphs
@@ -77,8 +82,11 @@ export const read = (p: SceneParams): Params => ({
 
 const MAX_BUBBLES = 220;
 const KELP_SEG = 2; // rest length of one kelp segment, px (= one row)
-const TENT = 4; // jellyfish tentacles
-const TENT_N = 9; // nodes per tentacle
+const TENT = 5; // jellyfish tentacles
+const TENT_N = 11; // nodes per tentacle
+/** Fish swim in four schools; each school is one species. */
+const SCHOOLS = 4;
+const SCHOOL_SPECIES = [0, 1, 2, 0] as const;
 
 export class Reef {
   readonly cols: number;
@@ -89,6 +97,7 @@ export class Reef {
 
   // terrain
   private floorTop: Float32Array; // per column, in rows
+  private farTop: Float32Array; // distant reef ridge, in rows
   private solid: Int16Array; // first solid row per column
   private stCode: Uint16Array; // static overlay (rocks, coral): 0 = none
   private stFg: Uint8Array;
@@ -119,6 +128,7 @@ export class Reef {
   fvx: Float32Array;
   fvy: Float32Array;
   private fsp: Uint8Array;
+  private fgrp: Uint8Array;
   private fear: Float32Array;
   private fax: Float32Array;
   private fay: Float32Array;
@@ -177,6 +187,7 @@ export class Reef {
     this.stBg = new Uint8Array(n);
     this.kind = new Uint8Array(n);
     this.floorTop = new Float32Array(cols);
+    this.farTop = new Float32Array(cols);
     this.solid = new Int16Array(cols);
     this.sh = new Float32Array(cols);
     this.sv = new Float32Array(cols);
@@ -190,23 +201,26 @@ export class Reef {
     this.fvx = new Float32Array(nf);
     this.fvy = new Float32Array(nf);
     this.fsp = new Uint8Array(nf);
+    this.fgrp = new Uint8Array(nf);
     this.fear = new Float32Array(nf);
     this.fax = new Float32Array(nf);
     this.fay = new Float32Array(nf);
     const midY = this.midDepth();
     for (let i = 0; i < nf; i += 1) {
-      const sp = i % 7 < 3 ? 0 : i % 7 < 5 ? 2 : 1;
+      const g = i % SCHOOLS;
+      const sp = SCHOOL_SPECIES[g as 0 | 1 | 2 | 3];
+      this.fgrp[i] = g;
       this.fsp[i] = sp;
-      const cx = cols * (0.3 + 0.4 * (sp / 2));
-      this.fx[i] = cx + (r() - 0.5) * cols * 0.3;
-      this.fy[i] = midY + (r() - 0.5) * this.hpx * 0.3;
+      const cx = cols * (0.14 + (0.72 * g) / (SCHOOLS - 1));
+      this.fx[i] = cx + (r() - 0.5) * cols * 0.16;
+      this.fy[i] = midY + (r() - 0.5) * this.hpx * 0.24;
       const a = (r() - 0.5) * 0.8 + (sp === 1 ? Math.PI : 0);
       this.fvx[i] = Math.cos(a) * 6;
       this.fvy[i] = Math.sin(a) * 3;
     }
 
-    // kelp: 6–10 stalks anchored to the sand
-    const nk = Math.round(clamp(cols / 12, 6, 10));
+    // kelp: a forest of 7–18 stalks anchored to the sand
+    const nk = Math.round(clamp(cols / 9, 7, 18));
     this.nk = nk;
     this.kn = new Int32Array(nk);
     this.koff = new Int32Array(nk);
@@ -223,9 +237,9 @@ export class Reef {
       );
       anchors.push(x);
       const floorPx = this.floorTop[x]! * 2;
-      const back = k % 3 === 1 ? 1 : 0;
+      const back = k % 2 === 1 ? 1 : 0;
       this.kback[k] = back;
-      const h = (floorPx - 6) * (back ? 0.55 + r() * 0.25 : 0.68 + r() * 0.24);
+      const h = (floorPx - 10) * (back ? 0.6 + r() * 0.3 : 0.62 + r() * 0.3);
       const nodes = Math.max(6, Math.round(h / KELP_SEG));
       this.kn[k] = nodes;
       this.koff[k] = total;
@@ -246,7 +260,7 @@ export class Reef {
     }
 
     // jellyfish
-    this.jx = cols * 0.68;
+    this.jx = cols * 0.56;
     this.jy = this.hpx * 0.35;
     this.jphase = 0.3;
     const tn = TENT * TENT_N;
@@ -294,11 +308,16 @@ export class Reef {
   private buildTerrain(seed: number) {
     const { cols, rows, r } = this;
     for (let x = 0; x < cols; x += 1) {
+      // the seabed sits above the band's feathered lower edge
       this.floorTop[x] =
-        rows -
-        3.2 -
+        rows * 0.86 -
         3.4 * fbm(x * 0.045, 1.7, 3, seed + 11) -
         0.9 * Math.sin(x * 0.07 + 1);
+      // a hazy ridge of distant reef behind the kelp
+      this.farTop[x] =
+        rows * 0.6 -
+        rows * 0.2 * fbm(x * 0.035, 4.2, 4, seed + 23) -
+        1.2 * Math.sin(x * 0.11 + 2);
     }
     // rocks: half-ellipses sitting on the sand
     const rockTop = new Float32Array(cols).fill(1e9);
@@ -340,9 +359,16 @@ export class Reef {
           const depthIn = y - rock;
           const edge = hash2(x, y, seed + 3);
           const shade = clamp(0.85 - depthIn * 0.28 + (edge - 0.5) * 0.3);
-          this.stCode[i] = C(
-            edge < 0.25 ? "%" : edge < 0.55 ? "#" : edge < 0.8 ? "&" : "@",
-          );
+          // stone texture: denser shading where the rock catches the light
+          const tex = shade + (edge - 0.5) * 0.25;
+          this.stCode[i] =
+            depthIn < 0.7
+              ? CH.lower
+              : tex > 0.62
+                ? CH.dark
+                : tex > 0.38
+                  ? CH.medium
+                  : CH.light;
           this.stFg[i] = pick(ROCK, shade);
           this.stBg[i] = ROCK_BG;
         } else {
@@ -357,11 +383,13 @@ export class Reef {
     }
 
     // coral: branching antlers and brain mounds on sand or rock tops
-    const nCoral = Math.max(5, Math.round(cols / 13));
+    const nCoral = Math.max(6, Math.round(cols / 8));
     for (let k = 0; k < nCoral; k += 1) {
       const x0 = Math.round(((k + 0.2 + r() * 0.6) / nCoral) * cols);
-      if (x0 < 2 || x0 >= cols - 2) continue;
-      const ramp = r() < 0.5 ? CORAL_PINK : CORAL_ORANGE;
+      if (x0 < 1 || x0 >= cols - 1) continue;
+      const hue = r();
+      const ramp =
+        hue < 0.4 ? CORAL_PINK : hue < 0.75 ? CORAL_ORANGE : CORAL_VIOLET;
       const type = r();
       const base = this.solid[x0]!;
       if (type < 0.5) {
@@ -518,7 +546,8 @@ export class Reef {
     px: number,
     py: number,
   ) {
-    const { nf, fx, fy, fvx, fvy, fsp, fax, fay, fear, cols } = this;
+    const { nf, fx, fy, fvx, fvy, fgrp, fax, fay, fear, cols, hpx } = this;
+    const ceil = hpx * 0.2; // stay below the band's feathered top
     const maxV = 11 * p.speed;
     const minV = 3.5 * p.speed;
     const midY = this.midDepth();
@@ -547,7 +576,7 @@ export class Reef {
           sx -= dx * s;
           sy -= dy * s;
         }
-        const w = fsp[j] === fsp[i] ? 1 : 0.25; // schools keep to their species
+        const w = fgrp[j] === fgrp[i] ? 1 : 0.12; // schools keep together
         ax += fvx[j]! * w;
         ay += fvy[j]! * w;
         cx += dx * w;
@@ -565,15 +594,19 @@ export class Reef {
       ey += sy * 26;
       // soft walls: steer back before the edges; surface and sand
       const floorPx = this.floorTop[Math.round(clamp(xi, 0, cols - 1))]! * 2;
-      if (xi < 8) ex += (8 - xi) * 4;
-      if (xi > cols - 8) ex -= (xi - cols + 8) * 4;
-      if (yi < 9) ey += (9 - yi) * 5;
+      if (xi < 4) ex += (4 - xi) * 4;
+      if (xi > cols - 4) ex -= (xi - cols + 4) * 4;
+      if (yi < ceil) ey += (ceil - yi) * 5;
       if (yi > floorPx - 8) ey -= (yi - floorPx + 8) * 5;
-      ey += (midY - yi) * 0.12; // mild preference for the middle depth
-      // each species roams toward a slowly migrating foraging spot
-      const sp = fsp[i]!;
-      const gx = cols * (0.5 + 0.34 * Math.sin(this.t * 0.06 + sp * 2.1));
-      ex += clamp((gx - xi) * 0.35, -6, 6);
+      // each school keeps its own depth and roams toward a slowly
+      // migrating foraging spot, so the schools spread across the reef
+      const g = fgrp[i]!;
+      const gy = midY + (((g * 5) % SCHOOLS) / (SCHOOLS - 1) - 0.5) * hpx * 0.2;
+      ey += (gy - yi) * 0.16;
+      const gx =
+        cols *
+        (0.5 + 0.4 * Math.sin(this.t * 0.05 + (g * 2 * Math.PI) / SCHOOLS));
+      ex += clamp((gx - xi) * 0.4, -9, 9);
       // wander, so the school never settles
       ex += (noise2(i * 3.1, this.t * 0.4, 21) - 0.5) * 14;
       ey += (noise2(i * 3.1, this.t * 0.4, 22) - 0.5) * 8;
@@ -719,7 +752,7 @@ export class Reef {
     const L = 1.7;
     for (let a = 0; a < TENT; a += 1) {
       const o = a * TENT_N;
-      tx[o] = this.jx + 0.5 + (a - (TENT - 1) / 2) * 2 * this.jscale;
+      tx[o] = this.jx + 0.5 + (a - (TENT - 1) / 2) * 2.6 * this.jscale;
       ty[o] = this.jy + 5;
       for (let j = 1; j < TENT_N; j += 1) {
         const i = o + j;
@@ -803,11 +836,12 @@ export class Reef {
     // god rays slant down-right and slowly sway
     const slant = 0.34 + 0.07 * Math.sin(t * 0.13);
     const floorRef = this.midDepth() / 0.42; // rough sand depth in px
+    const dith = 0.5 / WATER.length;
     for (let y = 0; y < rows; y += 1) {
       const ypx = y * 2 + 1;
       const depth = clamp((ypx - 3) / (floorRef - 3));
-      const base = 0.92 - depth * 0.82;
-      const rayFade = (1 - depth * 0.75) * L;
+      const base = 0.95 - depth * 0.86;
+      const rayFade = (1 - depth * 0.7) * L;
       for (let x = 0; x < cols; x += 1) {
         const i = y * cols + x;
         const k = this.kind[i]!;
@@ -819,11 +853,40 @@ export class Reef {
         let ray = (s1 > 0 ? s1 ** 6 : 0) * 0.8 + (s2 > 0 ? s2 ** 10 : 0) * 0.6;
         ray *= 0.55 + 0.45 * s3;
         ray *= rayFade;
-        const lv = clamp(base + ray * 0.22);
-        lightMap[i] = lv;
-        bg[i] = pick(WATER, lv);
-        // ray dust: ordered-dither specks inside the beams
+        // slow clouds of murk drifting through the water column
+        const murk = noise2(x * 0.045 + t * 0.04, y * 0.16, 31) - 0.5;
+        const lv = clamp(base + ray * 0.36 + murk * 0.08);
         const th = bayer8(x, y);
+        // the distant reef: a dim, fogged ridge behind everything
+        const far = this.farTop[x]!;
+        if (y >= far && k === 0) {
+          const into = y - far;
+          const fog = clamp(0.55 + depth * 0.2 - into * 0.05);
+          const rv = clamp(lv - 0.1 * (1 - fog) - 0.04 - into * 0.012);
+          lightMap[i] = rv;
+          if (into < 1) {
+            // crisp ridge line: lower half silhouette over open water
+            code[i] = CH.lower;
+            fg[i] = pick(WATER, rv);
+            bg[i] = pick(WATER, lv + (th - 0.5) * dith);
+          } else {
+            const tex = hash2(x, y, 57) * 0.5 + noise2(x * 0.3, y * 0.6, 58);
+            code[i] =
+              tex > 1.05
+                ? CH.medium
+                : tex > 0.7
+                  ? CH.light
+                  : tex > 0.5
+                    ? 58
+                    : SP;
+            fg[i] = pick(WATER, rv + 0.1);
+            bg[i] = pick(WATER, rv + (th - 0.5) * dith);
+          }
+          continue;
+        }
+        lightMap[i] = lv;
+        bg[i] = pick(WATER, lv + (th - 0.5) * dith);
+        // ray dust: ordered-dither specks inside the beams
         const rv = ray * 0.9;
         if (rv > 0.12 + th * 0.9) {
           code[i] =
@@ -834,8 +897,15 @@ export class Reef {
                 : 39; /* ' */
           fg[i] = pick(DUST, 0.15 + rv * 0.8 + (1 - depth) * 0.2);
         } else {
-          code[i] = SP;
-          fg[i] = DUST[0]!;
+          // fine particulate: a faint grain so no stretch of water is flat
+          const grain = noise2(x * 0.23 - t * 0.12, y * 0.55 + t * 0.05, 7);
+          if (grain > 0.6 + th * 0.25) {
+            code[i] = grain > 0.8 ? 0xb7 : 46;
+            fg[i] = pick(WATER, lv + 0.16);
+          } else {
+            code[i] = SP;
+            fg[i] = DUST[0]!;
+          }
         }
       }
     }
@@ -888,7 +958,11 @@ export class Reef {
           }
         } else if (k === 2) {
           code[i] = this.stCode[i]!;
-          bg[i] = this.stBg[i]!;
+          // the rounded top: lower-half block over the water above it
+          bg[i] =
+            code[i] === CH.lower && y > 0 && this.kind[i - cols] !== 2
+              ? bg[i - cols]!
+              : this.stBg[i]!;
           const lit = y === top || y === top + 1 ? cl * 0.5 : 0;
           fg[i] = lit > 0.25 ? ROCK[3]! : this.stFg[i]!;
         } else {
@@ -926,6 +1000,20 @@ export class Reef {
     for (let i = 0; i < cols * rows; i += 1) {
       grid.setCode(i, code[i]!, fg[i]!, bg[i]!);
     }
+    // corner readout: the jellyfish's depth and the size of the school
+    const depthM = Math.round(4 + (this.jy / this.hpx) * 16);
+    const text =
+      cols >= 48 ? `depth ${depthM}m  fish ${this.nf}` : `${depthM}m`;
+    hud(grid, hudRow(rows), text, HUD);
+  }
+
+  /** Like put, but also paints the cell background. */
+  private putB(x: number, row: number, ch: number, col: number, b: number) {
+    if (x < 0 || x >= this.cols || row < 0 || row >= this.rows) return;
+    const i = row * this.cols + x;
+    this.code[i] = ch;
+    this.fg[i] = col;
+    this.bg[i] = b;
   }
 
   private drawKelp(back: number) {
@@ -956,26 +1044,34 @@ export class Reef {
                     : s < -0.18
                       ? 123
                       : 124;
-        const lit = this.lightMap[row * cols + x]! + (j / n) * 0.2;
-        const col = back
-          ? pick(KELP, 0.05 + lit * 0.3)
-          : pick(KELP, 0.2 + lit * 0.75);
-        this.put(x, row, ch, col);
-        // blades: alternate sides, streaming downstream with the lean
-        if (j > 2 && j % 2 === 0 && j < n - 1) {
-          const side = (j >> 1) % 2 === 0 ? 1 : -1;
-          const down = s > 0.12 ? 1 : s < -0.12 ? -1 : side;
-          const bc = back
-            ? pick(KELP, 0.1 + lit * 0.3)
-            : pick(KELP, 0.35 + lit * 0.6);
-          if (side === down) {
-            // blade trailing with the flow: two strokes
-            this.put(x + side, row, 126, bc);
-            if (!back)
-              this.put(x + side * 2, row, side > 0 ? 0x2019 : 0x2018, bc);
-          } else if (j % 4 === 0) {
-            this.put(x + side, row, 0x2c, bc); // a short stub upstream
+        const lit = this.lightMap[row * cols + x]! + (j / n) * 0.15;
+        const side = (j >> 1) % 2 === 0 ? 1 : -1;
+        const down = s > 0.12 ? 1 : s < -0.12 ? -1 : side;
+        if (back) {
+          // far stalks: dim, fogged silhouettes
+          this.put(x, row, ch, pick(KELP, 0.08 + lit * 0.32));
+          if (j > 2 && j % 3 === 0 && j < n - 1) {
+            this.put(x + down, row, 126, pick(KELP, lit * 0.3));
           }
+          continue;
+        }
+        // near stalks: a dark ribbon with a sunlit edge
+        const rib = pick(KELP, 0.05 + lit * 0.2);
+        this.putB(x, row, ch, pick(KELP, 0.35 + lit * 0.7), rib);
+        if (j > 1 && j < n - 1 && j % 2 === 0) {
+          // blades stream downstream; every other one reaches upstream
+          const bx = side === down ? side : j % 4 === 0 ? side : 0;
+          if (bx !== 0) {
+            const bc = pick(KELP, 0.3 + lit * 0.65);
+            this.putB(x + bx, row, bx > 0 ? 0x2019 : 0x2018, bc, rib);
+            if (side === down) {
+              this.put(x + bx * 2, row, 126, pick(KELP, 0.2 + lit * 0.6));
+            }
+          }
+        }
+        if (j === n - 1) {
+          // a gas bladder at the tip
+          this.put(x, row - 1, 111, pick(KELP, 0.55 + lit * 0.5));
         }
       }
     }
@@ -991,7 +1087,7 @@ export class Reef {
       const right = fvx[i]! >= 0;
       const li = row * cols + Math.max(0, Math.min(cols - 1, hx));
       const ramp = FISH[sp as 0 | 1 | 2];
-      const col = pick(ramp, clamp((this.lightMap[li]! - 0.15) * 1.6));
+      const col = pick(ramp, clamp(0.4 + this.lightMap[li]! * 0.9));
       if (sp === 0) {
         for (let c = 0; c < 3; c += 1) {
           const x = right ? hx - 2 + c : hx + c;
@@ -1017,21 +1113,22 @@ export class Reef {
     const sc = this.jscale;
     const glowRow = (r: number) => r >= 2 && r < this.rows;
     // soft glow around the bell
-    for (let dy = -1; dy <= 3; dy += 1) {
-      for (let dx = -7; dx <= 7; dx += 1) {
+    for (let dy = -3; dy <= 6; dy += 1) {
+      for (let dx = -12; dx <= 12; dx += 1) {
         const r = row + dy;
         const x = cx + dx;
         if (!glowRow(r) || x < 0 || x >= cols) continue;
-        const d = (dx * dx) / 49 + ((dy - 1) * (dy - 1)) / 6;
+        const d = (dx * dx) / 144 + ((dy - 1) * (dy - 1)) / 20;
         if (d > 1) continue;
         const i = r * cols + x;
         if (this.kind[i] === 1 || this.kind[i] === 2) continue;
-        const lv = clamp(this.lightMap[i]! + 0.14 * (1 - d));
+        const lv = clamp(this.lightMap[i]! + 0.2 * (1 - d) * (1 - d));
         this.bg[i] = pick(WATER, lv);
       }
     }
-    // tentacles
+    // tentacles: long, thinning and fading toward the tips
     for (let a = 0; a < TENT; a += 1) {
+      const oral = a === TENT >> 1; // the frilly central arm
       for (let j = 1; j < TENT_N; j += 1) {
         const i0 = a * TENT_N + j - 1;
         const i1 = i0 + 1;
@@ -1040,9 +1137,14 @@ export class Reef {
         const s =
           (this.tx[i1]! - this.tx[i0]!) /
           Math.max(0.3, this.ty[i1]! - this.ty[i0]!);
-        const ch =
-          j === TENT_N - 1
-            ? 46
+        const ch = oral
+          ? j % 2 === 0
+            ? 0xa7 /* § */
+            : 0x283 /* ʃ */
+          : j >= TENT_N - 2
+            ? j === TENT_N - 1
+              ? 46
+              : 0xb7
             : s > 0.5
               ? 92
               : s < -0.5
@@ -1052,35 +1154,72 @@ export class Reef {
                   : s < -0.18
                     ? 41
                     : 124;
-        this.put(x, r, ch, JELLY[Math.max(0, 3 - Math.floor(j / 2))]!);
+        const shade = oral ? 3 : Math.max(0, 3 - Math.floor((j * 4) / TENT_N));
+        this.put(x, r, ch, JELLY[shade]!);
       }
     }
-    // bell: wide dome when relaxed, narrow and tall when contracted
-    const open = sc > 0.8;
-    const w = open ? 4 : 3;
-    const dome = open ? ".-'^'-." : ".-^-.";
-    const rim = open
-      ? "'\u02c7'\u02c7'\u02c7'\u02c7'"
-      : "\u02c7'\u02c7'\u02c7'\u02c7";
-    if (glowRow(row)) {
-      const h = dome.length >> 1;
-      for (let c = 0; c < dome.length; c += 1) {
-        this.put(cx - h + c, row, dome.charCodeAt(c), JELLY[c === h ? 4 : 3]!);
+    // bell: a half-ellipse rasterised in half-rows, wide and flat when
+    // relaxed, narrow and tall when contracted; scalloped rim below
+    const rx = 7.5 * (0.55 + 0.45 * sc);
+    const ry = 5.5 * (1.5 - 0.5 * sc);
+    const bx0 = this.jx + 0.5;
+    const by0 = this.jy + 4.5; // rim line, px
+    const inBell = (x: number, py: number) => {
+      const u = (x + 0.5 - bx0) / rx;
+      const v = (py + 0.5 - by0) / ry;
+      return py < by0 && u * u + v * v < 1;
+    };
+    const spin = Math.floor(this.t * 5);
+    const r0 = Math.floor((by0 - ry) / 2) - 1;
+    const r1 = Math.floor(by0 / 2);
+    for (let r = r0; r <= r1; r += 1) {
+      if (!glowRow(r)) continue;
+      for (let x = Math.floor(bx0 - rx) - 1; x <= Math.ceil(bx0 + rx); x += 1) {
+        if (x < 0 || x >= cols) continue;
+        const top = inBell(x, r * 2);
+        const bot = inBell(x, r * 2 + 1);
+        if (!top && !bot) continue;
+        const i = r * cols + x;
+        const u = Math.abs(x + 0.5 - bx0) / rx;
+        // the dome is lighter on top, rim-lit at the edge
+        const shade = (r * 2 + 1 - (by0 - ry)) / ry; // 0 top → 1 rim
+        if (top && bot) {
+          const edge = !inBell(x - 1, r * 2 + 1) || !inBell(x + 1, r * 2 + 1);
+          const ring = Math.abs(u - 0.45) < 0.12 && shade > 0.45;
+          const lit = ring && (x + spin) % 3 === 0;
+          const ch = edge
+            ? x + 0.5 < bx0
+              ? 40
+              : 41
+            : ring
+              ? lit
+                ? 0x2218
+                : 0xb7
+              : shade < 0.35
+                ? (x + r) % 3 === 0
+                  ? 0x2219
+                  : 32
+                : 32;
+          this.putB(
+            x,
+            r,
+            ch,
+            JELLY[edge ? 3 : lit ? 4 : shade < 0.35 ? 3 : 2]!,
+            JELLY[shade < 0.5 && u < 0.6 ? 1 : 0]!,
+          );
+        } else {
+          // half-cell edge of the dome over the water
+          this.code[i] = top ? CH.upper : CH.lower;
+          this.fg[i] = JELLY[shade < 0.4 ? 2 : 1]!;
+        }
       }
     }
-    if (glowRow(row + 1)) {
-      const spin = Math.floor(this.t * 5);
+    const rr = r1 + 1;
+    if (glowRow(rr)) {
+      const w = Math.round(rx);
       for (let dx = -w; dx <= w; dx += 1) {
-        const edge = Math.abs(dx) === w;
-        const lit = (dx + spin + 30) % 3 === 0;
-        const ch = edge ? (dx < 0 ? 40 : 41) : lit ? 0x2218 /* ∘ */ : 0xb7;
-        this.put(cx + dx, row + 1, ch, JELLY[edge ? 3 : lit ? 4 : 2]!);
-      }
-    }
-    if (glowRow(row + 2)) {
-      const h = rim.length >> 1;
-      for (let c = 0; c < rim.length; c += 1) {
-        this.put(cx - h + c, row + 2, rim.charCodeAt(c), JELLY[2 + (c & 1)]!);
+        const ch = (dx + w) % 2 === 0 ? 0x2c7 : 39; // ˇ'
+        this.put(Math.floor(bx0) + dx, rr, ch, JELLY[2 + ((dx + spin) & 1)]!);
       }
     }
   }
