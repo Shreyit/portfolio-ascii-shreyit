@@ -1,96 +1,83 @@
-// Currents: a chrome ball resting in an op-art field of dense diagonal
-// stripes, violet and pale lilac, that turns liquid around and below it.
-// Everything is drawn on the braille sub-pixel grid (2×4 dots a cell): each
-// dot gets a colour, then each cell takes its most common colour as the
-// background and its next one as the braille dots, so the stripes are solid
-// bands with sub-cell edges. The stripe phase is domain-warped: straight
-// lines up-left, concentric rings near the ball, fingerprint swirls flowing
-// down and to the left. A red line runs in from the top-left edge to the
-// ball and leaves under it, orange then yellow, riding the ripples. Every
-// beat at 125 bpm (locked to the music's audio clock when it plays) sends a
-// ring out from the ball and brightens the field a touch.
+// Currents: a small dark chrome ball sitting in a field of fine violet lines,
+// like an engraving. Everything is drawn on the braille sub-pixel grid (2×4
+// dots a cell) over black: the lines are one dot wide, with dark gaps
+// between them. They run from the upper left down to the right, fanning out
+// from a vanishing point far above the frame, so they crowd together at the
+// top and spread toward the viewer, and they roll gently like terrain. Round
+// the ball they part (potential flow round a cylinder), and below it they
+// turn liquid: wobbles and a street of small eddies. A thin red line runs in
+// from the top-left edge to the ball; an orange-amber one leaves under it.
+// Every beat at 125 bpm (locked to the music's audio clock when it plays)
+// sends a ring out from the ball and lifts the lines a shade.
 import type { AsciiGrid } from "@/components/ascii/engine/grid";
+import { EXTRA_BASE } from "@/components/ascii/engine/palette";
 import type { AsciiScene, PointerInput } from "@/components/ascii/engine/scene";
 import { BPM } from "@/lib/sound/groove";
-import { SceneColors, clamp, mixHex, smoothstep } from "./kit";
+import { SceneColors, clamp, hash2, smoothstep } from "./kit";
 import type { BeatClock, SceneDef, SceneParams } from "./types";
 
 const pal = new SceneColors();
-/** Shade levels per stripe colour: 0..2 shadow, 3 base, 4..5 lit. */
-const LV = 6;
-const BASE_LV = 3;
-const shades = (hex: string, dark: string) => {
-  const out: number[] = [];
-  for (let l = 0; l < LV; l += 1) {
-    const c =
-      l < BASE_LV
-        ? mixHex(dark, hex, 0.12 + (0.88 * l) / BASE_LV)
-        : mixHex(hex, "#ffffff", (l - BASE_LV) * 0.13);
-    out.push(pal.add(c));
-  }
-  return out;
-};
-const VIO_DEEP = shades("#6b3fa0", "#140a22");
-const VIO = shades("#8f5bc8", "#170c28");
-const LILAC = shades("#e8d4f0", "#2a1838");
-/** Stripe classes in phase order: deep violet, lilac, violet, lilac. */
-const STRIPES = [VIO_DEEP, LILAC, VIO, LILAC] as const;
-// Chrome: near-black steel → silver → white.
-const STEEL = pal.ramp(
-  [
-    "#07060c",
-    "#1d1a29",
-    "#3a3650",
-    "#625e7c",
-    "#8f8ca6",
-    "#b9b7cc",
-    "#dcdbe8",
-    "#f4f3fa",
-    "#ffffff",
-  ],
-  16,
-);
-// The line: red-pink in, orange then yellow out.
-const LINE = pal.ramp(
-  ["#ff2a5f", "#ff3d48", "#ff6a2a", "#ff9a1e", "#ffc928", "#ffe866"],
-  10,
-);
-const HUD = pal.add("#c9b6dc");
+// The lines: deep violet to violet, then lilac for the bright few.
+const VIO = pal.ramp(["#25183f", "#40296e", "#5b3a9a", "#8c6ad0"], 9);
+const LILAC = pal.ramp(["#ad94de", "#c9b4ee", "#dccdf4"], 3);
+/** The same levels warmed by the orange line's glow. */
+const WARM = pal.ramp(["#4a2440", "#8a4a6a", "#c0707a", "#e0a080"], 6);
+// The ball: dim reflections, a pink-violet rim, a white specular band.
+const REFL = pal.ramp(["#1c1530", "#2e2448", "#463a68"], 3);
+const RIM = pal.ramp(["#5a3070", "#a0569a", "#d48ac0"], 3);
+const SPEC = pal.ramp(["#6c6a80", "#a9a8bc", "#dcdbe8", "#ffffff"], 4);
+const RED = pal.add("#e0303a");
+const OUT = pal.ramp(["#ff5a24", "#ff8a1e", "#ffb627", "#ffcf4a"], 6);
+const HUD = pal.add("#b9a6d4");
 const HUD_HI = pal.add("#ffffff");
-const HUD_BG = pal.add("#2a1a3c");
+const HUD_BG = pal.add("#07060c");
+
+/** Perceived brightness per palette index, for picking a cell's dots. */
+const LUM = (() => {
+  const out = new Float32Array(EXTRA_BASE + pal.colors.length);
+  pal.colors.forEach((hex, k) => {
+    const v = parseInt(hex.slice(1), 16);
+    out[EXTRA_BASE + k] =
+      (0.3 * ((v >> 16) & 255) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) /
+      255;
+  });
+  return out;
+})();
 
 /** Braille dot bits by (row * 2 + column) inside a cell. */
 const BITS = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
+/** Drawing layers, lowest first. */
+const FIELD = 1;
+const BALL = 2;
+const LINE = 3;
 
 const DT = 1 / 60;
-/** Stripe angle from vertical; stripes run top-left down to the right. */
-const ANGLE = (32 * Math.PI) / 180;
-const DIR_X = Math.sin(ANGLE);
-const DIR_Y = Math.cos(ANGLE);
-/** Normal to the stripes (phase increases along it). */
-const NX = Math.cos(ANGLE);
-const NY = -Math.sin(ANGLE);
+/** Added to the line phase so it stays positive. */
+const PHASE0 = 1 << 14;
 /** How far the pointer can lean the ball sideways (lane units). */
 const LANE = 1.4;
 const MAX_RIPPLES = 6;
 /** Seconds between hover ripples while the pointer moves. */
 const HOVER_GAP = 0.28;
-/** Liquid tuning: ripple fall-off away from the ball, ripple depth (stripe
- *  periods), ripple wavenumber (per period: 2.6 periods a wave), flow
- *  radius (ball radii), wobble depth (periods), eddy count and twist (rad). */
-const PROX_K = 0.35;
-const RIPPLE_A = 0.3;
-const KR_INV = (Math.PI * 2) / 2.6;
-const FLOW_A = 1.15;
-const WOBBLE_A = 0.45;
+/** Liquid tuning: ripple fall-off away from the ball, ripple depth (line
+ *  gaps), ripple wavelength (gaps), flow radius (ball radii), wobble depth
+ *  (gaps), eddy count and twist (rad). */
+const PROX_K = 0.3;
+const RIPPLE_A = 0.55;
+const KR_INV = (Math.PI * 2) / 3.2;
+const FLOW_A = 1.04;
+const WOBBLE_A = 0.5;
 const VORTICES = 8;
-const VORTEX_A = 1.9;
+const VORTEX_A = 1.2;
 
 /** Ball centre and radius in dots for a W×H dot canvas. */
 const layout = (W: number, H: number) => {
-  const r = Math.min(H * 0.25, W * 0.2);
-  return { x: W * 0.63, y: H * 0.43, r };
+  const r = Math.min(H * 0.125, W * 0.13);
+  return { x: W * 0.6, y: H * 0.42, r };
 };
+
+/** The vanishing point the lines fan out from, far above and left. */
+const vanish = (W: number, H: number) => ({ x: -W * 1.1, y: -H * 2.6 });
 
 class Sim {
   cols = 0;
@@ -98,7 +85,7 @@ class Sim {
   W = 0;
   H = 0;
   t = 0;
-  /** Distance the field has flowed along the stripes (dots). */
+  /** Distance the field has flowed along the lines (dots). */
   travel = 0;
   /** Ball lean, in lane units (−LANE..LANE). */
   bx = 0;
@@ -114,15 +101,25 @@ class Sim {
   hoverWait = 0;
   lastPx = -1;
   lastPy = -1;
-  /** Palette index per dot, and whether a dot belongs to the line. */
+  /** Per dot: line phase, palette index and layer (0 = dark). */
+  phi = new Float32Array(0);
   pix = new Uint8Array(0);
-  pri = new Uint8Array(0);
-  /** Stripe phase at cell corners. */
-  phase = new Float32Array(0);
+  layer = new Uint8Array(0);
+  /** Per cell: how much the orange line's glow warms it (0..255). */
+  glow = new Uint8Array(0);
+  /** Line phase at cell corners. */
+  corner = new Float32Array(0);
+  /** Eddies this frame: x, y, 1/size², twist. */
+  vort = new Float64Array(VORTICES * 4);
+  /** Per dot of distance from the ball: ripple push, its reach, the beat
+   *  ring; and per dot from the vanishing point, the terrain's sway. */
+  radWave = new Float32Array(0);
+  radProx = new Float32Array(0);
+  radRing = new Float32Array(0);
+  swayTab = new Float32Array(0);
   acc = 0;
-  lines = 0;
-  /** Stripe period in dots. */
-  period = 10;
+  /** Gap between lines in dots, mid-frame. */
+  gap = 3.4;
 
   constructor(cols: number, rows: number) {
     this.resize(cols, rows);
@@ -134,11 +131,21 @@ class Sim {
     this.rows = rows;
     this.W = cols * 2;
     this.H = rows * 4;
+    this.phi = new Float32Array(this.W * this.H);
     this.pix = new Uint8Array(this.W * this.H);
-    this.pri = new Uint8Array(this.W * this.H);
-    this.phase = new Float32Array((cols + 1) * (rows + 1));
-    // Dense: about 25 stripe pairs across a wide band, fewer on a phone.
-    this.period = clamp(this.W / 29, 9, 11);
+    this.layer = new Uint8Array(this.W * this.H);
+    this.glow = new Uint8Array(cols * rows);
+    this.corner = new Float32Array((cols + 1) * (rows + 1));
+    const far = Math.ceil(Math.hypot(this.W, this.H)) + 2;
+    this.radWave = new Float32Array(far);
+    this.radProx = new Float32Array(far);
+    this.radRing = new Float32Array(far);
+    const v = vanish(this.W, this.H);
+    this.swayTab = new Float32Array(
+      Math.ceil(Math.hypot(this.W * 1.3 - v.x, this.H * 1.3 - v.y)) + 2,
+    );
+    // Fine lines, a little coarser on a narrow band so they stay apart.
+    this.gap = clamp(3.2 + (160 - cols) * 0.006, 3.2, 3.8);
   }
 
   ripple(x: number, y: number, strength: number) {
@@ -190,7 +197,7 @@ class Sim {
   }
 
   ballX(x: number, r: number) {
-    return x + (this.bx / LANE) * r * 0.35;
+    return x + (this.bx / LANE) * r * 0.5;
   }
 
   /** Kick envelope: 1 + decaying pulse after each beat, bigger on bar one. */
@@ -203,28 +210,43 @@ class Sim {
   }
 
   draw(grid: AsciiGrid, p: SceneParams) {
-    const { W, H, cols, rows, pix, pri } = this;
-    pri.fill(0);
+    const { W, H, cols, rows, phi, pix, layer, glow } = this;
+    layer.fill(0);
+    glow.fill(0);
     const swell = p.swell ?? 1;
     const push = p.push ?? 1;
     const kick = this.kick();
     const pulse = kick - 1; // 0 .. ~1
-    const P = this.period;
     const t = this.t;
     const L = layout(W, H);
     const R = L.r;
-    // The ball rocks: a small sway and bob, more on the beat.
     const bcx = this.ballX(L.x, R);
-    const bcy = L.y - pulse * R * 0.03;
+    const bcy = L.y - pulse * R * 0.04;
     const invR = 1 / R;
+
+    // The lines fan out from a vanishing point far above and to the left:
+    // a line is a ray from it, so the gap grows with distance (perspective).
+    const { x: vpx, y: vpy } = vanish(W, H);
+    const rc = Math.hypot(W * 0.5 - vpx, H * 0.5 - vpy);
+    const G = this.gap;
+    /** Rays per radian, so the gap is G dots mid-frame. */
+    const K = rc / G;
+    // Local frame at the ball: along the lines (d) and across them (m).
+    const bdx = bcx - vpx;
+    const bdy = bcy - vpy;
+    const bd = Math.hypot(bdx, bdy);
+    const DX = bdx / bd;
+    const DY = bdy / bd;
+    const MX = -DY;
+    const MY = DX;
+    // The gap at the ball, so the liquid is tuned in line gaps.
+    const P = (bd / rc) * G;
     const invP = 1 / P;
-    // Stripes drift slowly sideways; the swirls are carried along the flow.
-    const drift = -t * 0.1;
+
     const beatFrac = this.beat - Math.floor(this.beat);
     // A ring leaves the ball on every beat (radius in ball radii).
-    const ringR = 1 + beatFrac * 4.5;
-    const ringA = P * 0.5 * (0.35 + pulse) * Math.exp(-beatFrac * 1.6) * swell;
-    const lit = pulse > 0.2 ? 1 : 0;
+    const ringR = 1 + beatFrac * 5;
+    const ringA = P * 0.9 * (0.35 + pulse) * Math.exp(-beatFrac * 1.6) * swell;
     // Active ripples, unpacked into dot space.
     const rx: number[] = [];
     const ry: number[] = [];
@@ -235,75 +257,105 @@ class Sim {
       if (age < 0) continue;
       rx.push(this.rip[k * 4]! * W);
       ry.push(this.rip[k * 4 + 1]! * H);
-      rr.push(age * R * 2.4);
-      ra.push(P * 0.4 * this.rip[k * 4 + 3]! * Math.exp(-age * 0.9) * push);
+      rr.push(age * R * 3.5);
+      ra.push(P * 0.8 * this.rip[k * 4 + 3]! * Math.exp(-age * 0.9) * push);
     }
     const nr = rx.length;
     const amp = swell * (0.9 + 0.2 * pulse);
-    // Vortices shed below the ball drift down and to the left, alternating
+    // Eddies shed below the ball drift down and to the right, alternating
     // in spin; each fades in and out over its trip so none pops.
-    const vx: number[] = [];
-    const vy: number[] = [];
-    const vs: number[] = [];
-    const va: number[] = [];
-    const flow = this.travel / (R * 9);
-    // Small eddies twist less, so the lines never shear finer than a dot.
-    const twist = VORTEX_A * amp * Math.min(1, R / (P * 3.3));
+    // Packed as x, y, 1/size², twist; only the ones that twist at all.
+    const vt = this.vort;
+    let nv = 0;
+    const flow = this.travel / (R * 14);
     for (let k = 0; k < VORTICES; k += 1) {
       const u = (k / VORTICES + flow) % 1;
       const life = Math.sin(u * Math.PI);
-      // Two lanes of counter-rotating eddies, a vortex street.
-      const lane = k & 1;
-      const side = lane ? 1 : -1;
-      const top = bcy + R * 1.25;
-      vx.push(bcx - (bcx + R) * u + R * 0.3 * side);
-      vy.push(top + lane * (H - top) * 0.6 + R * 0.3 * u);
-      vs.push(R * (0.55 + 0.4 * u));
-      va.push(side * twist * life * (k % 3 === 2 ? 0.7 : 1));
+      const side = k & 1 ? 1 : -1;
+      const along = R * (1.6 + u * 7);
+      const tw = side * VORTEX_A * amp * life * (k % 3 === 2 ? 0.7 : 1);
+      if (Math.abs(tw) < 0.02) continue;
+      const vs = R * (0.6 + 0.5 * u);
+      vt[nv * 4] = bcx + DX * along + MX * R * 0.9 * side;
+      vt[nv * 4 + 1] = bcy + DY * along + MY * R * 0.9 * side;
+      vt[nv * 4 + 2] = 1 / (vs * vs);
+      vt[nv * 4 + 3] = tw;
+      nv += 1;
     }
+    const nr9 = 1 / (R * R * 9);
+    const kr = KR_INV * invP;
+    const ripA = P * RIPPLE_A * amp;
     const a2 = (R * FLOW_A) ** 2;
-    const kw = (Math.PI * 2) / (P * 7);
+    const kw = (Math.PI * 2) / (R * 3.6);
+    const roll = (Math.PI * 2) / (H * 0.9);
+    const drift = t * 0.12;
+    // Everything that depends only on the distance from the ball, or from
+    // the vanishing point, is tabulated once a frame (per dot of distance)
+    // and read back with linear interpolation.
+    const { radWave, radProx, radRing, swayTab } = this;
+    for (let k = 0; k < radWave.length; k += 1) {
+      const r = k * invR;
+      const fade = r > 1 ? smoothstep(1, 1.7, r) : 0;
+      const out = r > 1 ? r - 1 : 0;
+      radWave[k] = fade * ripA * Math.sin(k * kr - t * 2.1);
+      radProx[k] = out < 4 ? Math.exp(-out * out * PROX_K) : 0;
+      const dr = r - ringR;
+      radRing[k] =
+        dr > -0.8 && dr < 0.8 ? fade * ringA * Math.cos(dr * 1.96) ** 2 : 0;
+    }
+    // Rolling terrain: the rays sway sideways in long swells that run
+    // toward the viewer, more the nearer they are.
+    for (let k = 0; k < swayTab.length; k += 1) {
+      swayTab[k] =
+        (0.9 * Math.sin(k * roll - t * 0.6) +
+          0.45 * Math.sin(k * roll * 2.1 + t * 0.35)) *
+        (k / rc);
+    }
+    const lerpTab = (tab: Float32Array, v: number) => {
+      const k = v | 0;
+      if (k + 1 >= tab.length) return tab[tab.length - 1]!;
+      const a = tab[k]!;
+      return a + (tab[k + 1]! - a) * (v - k);
+    };
 
-    // --- the stripe field --------------------------------------------------
+    // --- the line field --------------------------------------------------
     // The phase is smooth, so it is computed at cell corners only and
     // interpolated across each cell's 2×4 dots.
     const phaseAt = (x: number, y: number) => {
       let px = x;
       let py = y;
-      // Twirls: rotate the surface around each vortex by an angle that
-      // dies off with distance, curling the lines into fingerprints.
-      for (let k = 0; k < VORTICES; k += 1) {
-        const dx = px - vx[k]!;
-        const dy = py - vy[k]!;
-        const s = vs[k]!;
-        const d2 = (dx * dx + dy * dy) / (s * s);
-        if (d2 > 4) continue;
-        const th = va[k]! * Math.exp(-d2);
+      // Twirls: rotate the surface round each eddy by an angle that dies
+      // off with distance, curling the lines.
+      for (let k = 0; k < nv; k += 1) {
+        const ox = vt[k * 4]!;
+        const oy = vt[k * 4 + 1]!;
+        const dx = px - ox;
+        const dy = py - oy;
+        const d2 = (dx * dx + dy * dy) * vt[k * 4 + 2]!;
+        if (d2 > 2.6) continue;
+        // A smooth bump that reaches zero at the edge: (1 − d²/2.6)³.
+        const f = 1 - d2 * (1 / 2.6);
+        const th = vt[k * 4 + 3]! * f * f * f;
         const c = Math.cos(th);
         const sn = Math.sin(th);
-        px = vx[k]! + dx * c - dy * sn;
-        py = vy[k]! + dx * sn + dy * c;
+        px = ox + dx * c - dy * sn;
+        py = oy + dx * sn + dy * c;
       }
       const dxb = px - bcx;
       const dyb = py - bcy;
-      const rd2 = dxb * dxb + dyb * dyb;
-      const rd = Math.sqrt(rd2);
-      const r = rd * invR;
-      // Downstream (below the ball, spreading left) the lines wobble.
-      const q = (dyb * 0.8 - dxb * 0.3) * invR;
+      const rd = Math.sqrt(dxb * dxb + dyb * dyb);
+      let s = dxb * DX + dyb * DY;
+      let n = dxb * MX + dyb * MY;
+      // Downstream (below and right of the ball) the lines go liquid.
+      const nn = n * n * nr9;
       const low =
-        q > 0 && dyb > 0
-          ? smoothstep(0, 1.8, q) * smoothstep(0, R * 1.2, dyb)
-          : 0;
-      // Ripples: the surface is pushed radially, rings running outward,
-      // strongest at the ball, plus the beat's ring.
-      const out = r > 1 ? r - 1 : 0;
-      const prox = Math.exp(-out * out * PROX_K);
-      const wet = prox > low ? prox : low;
+        s > 0 && nn < 5 ? smoothstep(0, R * 1.5, s) * Math.exp(-nn) : 0;
+      // Ripples push the surface radially: rings running outward from the
+      // ball (faded out at it, so none is shoved inside), plus the beat's
+      // ring and any stirred by the pointer.
+      const prox = lerpTab(radProx, rd);
       let sw =
-        wet * P * RIPPLE_A * amp * Math.sin(rd * KR_INV * invP - t * 2.1);
-      const dr = r - ringR;
-      if (dr > -0.8 && dr < 0.8) sw += ringA * Math.cos(dr * 1.96) ** 2;
+        (prox > low ? prox : low) * lerpTab(radWave, rd) + lerpTab(radRing, rd);
       for (let k = 0; k < nr; k += 1) {
         const ddx = x - rx[k]!;
         const ddy = y - ry[k]!;
@@ -311,190 +363,191 @@ class Sim {
         if (u > -24 && u < 24)
           sw += ra[k]! * Math.exp(-(u * u) / 90) * Math.sin(u * 0.35);
       }
-      // Coordinates along the flow (s) and across it (n), around the ball.
-      let s = dxb * DIR_X + dyb * DIR_Y;
-      let n = dxb * NX + dyb * NY;
-      if (rd > 0.01) {
-        const k = sw / rd;
-        s += k * (dxb * DIR_X + dyb * DIR_Y);
-        n += k * (dxb * NX + dyb * NY);
+      if (sw !== 0 && rd > R) {
+        const q = sw / rd;
+        s += q * s;
+        n += q * n;
       }
-      if (low > 0) {
+      if (low > 0.01) {
         n +=
           low *
           amp *
           WOBBLE_A *
           P *
-          (Math.sin(s * kw - t * 0.9 + n * 0.02) +
-            0.6 * Math.sin(s * kw * 2.3 + n * 0.05 + t * 0.6));
+          (Math.sin(s * kw - t * 1.1 + n * 0.03) +
+            0.6 * Math.sin(s * kw * 2.3 + n * 0.06 + t * 0.7));
       }
       // Potential flow round a cylinder: streamlines ψ = n·(1 − a²/r²).
       const rn2 = s * s + n * n;
       const psi = rn2 > a2 ? n * (1 - a2 / rn2) : 0;
-      return (psi + bcy * NY + bcx * NX) * invP + drift;
+      // Back to the screen, then to the fan of rays.
+      const gx = bcx + s * DX + psi * MX - vpx;
+      const gy = bcy + s * DY + psi * MY - vpy;
+      const rad = Math.sqrt(gx * gx + gy * gy);
+      // Offset so the phase stays positive (cheap integer floors).
+      return PHASE0 - Math.atan2(gx, gy) * K + lerpTab(swayTab, rad) + drift;
     };
-    const ph = this.phase;
+    const cp = this.corner;
     const CW = cols + 1;
     for (let cy = 0; cy <= rows; cy += 1)
       for (let cx = 0; cx <= cols; cx += 1)
-        ph[cy * CW + cx] = phaseAt(cx * 2, cy * 4);
+        cp[cy * CW + cx] = phaseAt(cx * 2, cy * 4);
     for (let cy = 0; cy < rows; cy += 1) {
       for (let cx = 0; cx < cols; cx += 1) {
-        const p00 = ph[cy * CW + cx]!;
-        const p10 = ph[cy * CW + cx + 1]!;
-        const p01 = ph[(cy + 1) * CW + cx]!;
-        const p11 = ph[(cy + 1) * CW + cx + 1]!;
+        const p00 = cp[cy * CW + cx]!;
+        const p10 = cp[cy * CW + cx + 1]!;
+        const p01 = cp[(cy + 1) * CW + cx]!;
+        const p11 = cp[(cy + 1) * CW + cx + 1]!;
         for (let dy = 0; dy < 4; dy += 1) {
           const v = (dy + 0.5) / 4;
           const a0 = p00 + (p01 - p00) * v;
           const a1 = p10 + (p11 - p10) * v;
           const row = (cy * 4 + dy) * W + cx * 2;
-          for (let dx = 0; dx < 2; dx += 1) {
-            const phase = a0 + (a1 - a0) * (dx * 0.5 + 0.25);
-            pix[row + dx] = STRIPES[Math.floor(phase * 2) & 3]![BASE_LV + lit]!;
-          }
+          phi[row] = a0 + (a1 - a0) * 0.25;
+          phi[row + 1] = a0 + (a1 - a0) * 0.75;
         }
       }
     }
-    this.lines = Math.round((Math.abs(W * NX) + Math.abs(H * NY)) * invP * 2);
-
-    // --- contact shadow ------------------------------------------------------
-    // A soft ellipse under the ball, black at its core.
-    const shy = bcy + R * 1.0;
-    const sy0 = Math.max(0, Math.floor(shy - R * 0.5));
-    const sy1 = Math.min(H - 1, Math.ceil(shy + R * 0.5));
-    const sx0 = Math.max(0, Math.floor(bcx - R * 1.5));
-    const sx1 = Math.min(W - 1, Math.ceil(bcx + R * 1.5));
-    for (let y = sy0; y <= sy1; y += 1) {
-      const ey = (y + 0.5 - shy) / (R * 0.3);
-      for (let x = sx0; x <= sx1; x += 1) {
-        const ex = (x + 0.5 - bcx - R * 0.1) / (R * 1.35);
-        const d = ex * ex + ey * ey;
-        if (d >= 1) continue;
-        const i = y * W + x;
-        pix[i] = d < 0.5 ? STEEL[0]! : this.darken(pix[i]!, 4);
+    // A dot is on a line where the phase crosses a whole number between it
+    // and its neighbour along the steeper direction: one dot wide.
+    const lift = pulse > 0.18 ? 1 : 0;
+    const shimmer = t * 0.14;
+    const ballR = R + 0.6;
+    for (let y = 0; y < H; y += 1) {
+      // Farther lines (the top) are dimmer.
+      const depth = Math.round(1.6 * (1 - y / H));
+      const dyb = y + 0.5 - bcy;
+      // The ball's span on this row, left dark for it.
+      let in0 = W;
+      let in1 = -1;
+      if (Math.abs(dyb) < ballR) {
+        const half = Math.sqrt(ballR * ballR - dyb * dyb);
+        in0 = Math.ceil(bcx - half - 0.5);
+        in1 = Math.floor(bcx + half - 0.5);
+      }
+      const row = y * W;
+      const down = y + 1 < H ? W : -W;
+      for (let x = 0; x < W; x += 1) {
+        if (x >= in0 && x <= in1) continue;
+        const i = row + x;
+        const a = phi[i]!;
+        const hx = x + 1 < W ? phi[i + 1]! - a : a - phi[i - 1]!;
+        const hy = down > 0 ? phi[i + W]! - a : a - phi[i + down]!;
+        const step = (hx < 0 ? -hx : hx) > (hy < 0 ? -hy : hy) ? hx : hy;
+        const fa = a | 0;
+        if (fa === ((a + step) | 0)) continue;
+        const line = step > 0 ? fa + 1 : fa;
+        // Each line has its own shade; a few are bright lilac, and a slow
+        // glint runs along others.
+        const h = hash2(line, 7, 3);
+        layer[i] = FIELD;
+        const g = line * 0.618 + (x + y) * 0.0056 - shimmer;
+        if (h > 0.94 || g - Math.floor(g) < 0.04) {
+          pix[i] = LILAC[Math.min(2, (h > 0.975 ? 1 : 0) + lift)]!;
+        } else {
+          const lv = 3 + ((h * 6) | 0) - depth + lift;
+          pix[i] = VIO[lv < 0 ? 0 : lv > 8 ? 8 : lv]!;
+        }
       }
     }
 
-    // --- the line ------------------------------------------------------------
-    // In: from the top-left edge straight to the ball.
-    const inX0 = 0;
-    const inY0 = H * 0.17;
-    const ang = Math.atan2(bcy - inY0, bcx - inX0);
-    const thick = Math.max(2, P * 0.34);
+    // --- the lines in and out ---------------------------------------------
+    // In: from the top-left edge straight to the ball, a little sag.
+    const inY0 = H * 0.06;
+    const ang = Math.atan2(bcy - inY0, bcx);
     this.line(
-      inX0,
+      0,
       inY0,
-      bcx - Math.cos(ang) * R * 0.2,
-      bcy - Math.sin(ang) * R * 0.2,
-      thick,
-      () => LINE[0]!,
+      bcx - Math.cos(ang) * R,
+      bcy - Math.sin(ang) * R,
+      () => RED,
       0,
-      0,
+      false,
     );
-    // Out: from under the ball to the bottom right, riding the ripples.
-    const ox0 = bcx + R * 0.2;
-    const oy0 = bcy + R * 0.9;
-    const ox1 = W * 0.985;
-    const oy1 = H + 4;
-    const len = Math.hypot(ox1 - ox0, oy1 - oy0);
+    // Out: from under the ball, down and to the right, riding the wobbles.
+    const ox0 = bcx + R * 0.25;
+    const oy0 = bcy + R * 0.97;
     this.line(
       ox0,
       oy0,
-      ox1,
-      oy1,
-      thick,
-      (s) =>
-        LINE[Math.min(LINE.length - 1, 2 + Math.floor(s * (LINE.length - 2)))]!,
-      P * 0.7 * amp,
-      len,
+      Math.min(W - 2, ox0 + (H - oy0) * 0.75),
+      H + 2,
+      (s) => OUT[Math.min(OUT.length - 1, Math.floor(s * OUT.length))]!,
+      P * 1.3 * amp,
+      true,
     );
 
     // --- the chrome ball ---------------------------------------------------
     this.ball(bcx, bcy, R, pulse);
 
     // --- compose cells -----------------------------------------------------
-    const ids = [0, 0, 0, 0, 0, 0, 0, 0];
-    const cnt = [0, 0, 0, 0, 0, 0, 0, 0];
     for (let cy = 0; cy < rows; cy += 1) {
       for (let cx = 0; cx < cols; cx += 1) {
         const base = cy * 4 * W + cx * 2;
-        let n = 0;
-        let lineIdx = 0;
+        let top = 0;
+        let fg = 0;
+        let best = -1;
         for (let d = 0; d < 8; d += 1) {
           const o = base + (d >> 1) * W + (d & 1);
-          const c = pix[o]!;
-          if (pri[o]) lineIdx = c;
-          let j = 0;
-          while (j < n && ids[j] !== c) j += 1;
-          if (j === n) {
-            ids[n] = c;
-            cnt[n] = 1;
-            n += 1;
-          } else cnt[j]! += 1;
-        }
-        let a = 0;
-        for (let j = 1; j < n; j += 1) if (cnt[j]! > cnt[a]!) a = j;
-        const bg = ids[a]!;
-        let fg = 0;
-        if (lineIdx && lineIdx !== bg) fg = lineIdx;
-        else {
-          let b = -1;
-          for (let j = 0; j < n; j += 1)
-            if (j !== a && (b < 0 || cnt[j]! > cnt[b]!)) b = j;
-          if (b >= 0) fg = ids[b]!;
-        }
-        let bits = 0;
-        // A lone dot of another colour is noise, not an edge: drop it.
-        if (fg && !lineIdx && n === 2 && cnt[a === 0 ? 1 : 0]! < 2) fg = 0;
-        if (fg) {
-          for (let d = 0; d < 8; d += 1) {
-            const o = base + (d >> 1) * W + (d & 1);
-            const c = pix[o]!;
-            if (c === fg || (c !== bg && !lineIdx)) bits |= BITS[d]!;
+          const l = layer[o]!;
+          if (l < top) continue;
+          const lum = LUM[pix[o]!]!;
+          if (l > top || lum > best) {
+            top = l;
+            best = lum;
+            fg = pix[o]!;
           }
         }
-        grid.setCode(
-          cy * cols + cx,
-          bits ? 0x2800 + bits : 32,
-          bits ? fg : 0,
-          bg,
-        );
+        let bits = 0;
+        if (top) {
+          // The ball keeps only its bright dots where it has them; the
+          // field and the lines keep every dot of their own layer.
+          const min = top === BALL ? best * 0.5 : 0;
+          for (let d = 0; d < 8; d += 1) {
+            const o = base + (d >> 1) * W + (d & 1);
+            if (layer[o] === top && LUM[pix[o]!]! >= min) bits |= BITS[d]!;
+          }
+        }
+        const ci = cy * cols + cx;
+        // The orange line's glow warms the violet lines beside it.
+        if (top === FIELD && glow[ci]) {
+          const lv = Math.round((LUM[fg]! - 0.1) * 7);
+          fg = WARM[clamp(lv, 0, WARM.length - 1)]!;
+        }
+        grid.setCode(ci, bits ? 0x2800 + bits : 32, bits ? fg : 0, 0);
       }
     }
     this.hud(grid);
   }
 
-  /** A stripe colour `by` shades darker (other colours unchanged). */
-  darken(c: number, by: number): number {
-    for (const cls of STRIPES) {
-      const at = cls.indexOf(c);
-      if (at >= 0) return cls[Math.max(0, at - by)]!;
-    }
-    return c;
+  /** Marks a dot on a layer, unless something higher is already there. */
+  dot(x: number, y: number, c: number, l: number) {
+    if (x < 0 || y < 0 || x >= this.W || y >= this.H) return;
+    const i = y * this.W + x;
+    if (this.layer[i]! > l) return;
+    this.layer[i] = l;
+    this.pix[i] = c;
   }
 
   /**
-   * A thick line from (x0, y0) to (x1, y1). With `wave` > 0 it is pushed
-   * sideways by the liquid's ripples along its length `len`.
+   * A one-dot line from (x0, y0) to (x1, y1). With `wave` > 0 it is pushed
+   * sideways by the liquid's wobbles; with `warm` it lights up the cells
+   * beside it.
    */
   line(
     x0: number,
     y0: number,
     x1: number,
     y1: number,
-    thick: number,
     color: (s: number) => number,
     wave: number,
-    len: number,
+    warm: boolean,
   ) {
-    const { W, H, pix, pri } = this;
-    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
-    const ux = (x1 - x0) / n;
-    const uy = (y1 - y0) / n;
-    const vx = -uy / Math.hypot(ux, uy);
-    const vy = ux / Math.hypot(ux, uy);
-    const h = thick / 2;
+    const { cols, rows, glow } = this;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const n = Math.ceil(len * 2);
+    const ux = (x1 - x0) / len;
+    const uy = (y1 - y0) / len;
     for (let k = 0; k <= n; k += 1) {
       const s = k / n;
       let off = 0;
@@ -502,43 +555,38 @@ class Sim {
         const d = s * len;
         off =
           wave *
-          Math.min(1, s * 4) *
-          (Math.sin(d * 0.11 - this.t * 2.2) +
-            0.6 * Math.sin(d * 0.047 + 1.3 + this.t * 0.7));
+          Math.min(1, s * 3) *
+          (Math.sin(d * 0.12 - this.t * 2.2) +
+            0.5 * Math.sin(d * 0.05 + 1.3 + this.t * 0.7));
       }
-      const cxp = x0 + ux * k + vx * off;
-      const cyp = y0 + uy * k + vy * off;
-      const c = color(s);
-      for (let a = Math.floor(cxp - h); a <= Math.ceil(cxp + h); a += 1) {
-        for (let b = Math.floor(cyp - h); b <= Math.ceil(cyp + h); b += 1) {
-          if (a < 0 || b < 0 || a >= W || b >= H) continue;
-          const ex = a + 0.5 - cxp;
-          const ey = b + 0.5 - cyp;
-          if (ex * ex + ey * ey > h * h + 0.25) continue;
-          const i = b * W + a;
-          pix[i] = c;
-          pri[i] = 1;
-        }
-      }
+      const px = x0 + (x1 - x0) * s - uy * off;
+      const py = y0 + (y1 - y0) * s + ux * off;
+      const ix = Math.floor(px);
+      const iy = Math.floor(py);
+      this.dot(ix, iy, color(s), LINE);
+      if (!warm) continue;
+      const gx = ix >> 1;
+      const gy = iy >> 2;
+      for (let a = gx - 1; a <= gx + 1; a += 1)
+        for (let b = gy - 1; b <= gy + 1; b += 1)
+          if (a >= 0 && b >= 0 && a < cols && b < rows) glow[b * cols + a] = 1;
     }
   }
 
-  /** The chrome sphere: a mirror of sky, a dark horizon and the stripes. */
+  /**
+   * The chrome ball, dark: it mirrors a black sky, so most of it is black.
+   * A white band of window light crosses its upper half, the violet lines
+   * show faintly in its lower half, and a pink-violet rim catches the field.
+   */
   ball(cx: number, cy: number, r: number, pulse: number) {
-    const { W, H, pix, pri } = this;
+    const { W, H } = this;
     const x0 = Math.max(0, Math.floor(cx - r));
     const x1 = Math.min(W - 1, Math.ceil(cx + r));
     const y0 = Math.max(0, Math.floor(cy - r));
     const y1 = Math.min(H - 1, Math.ceil(cy + r));
-    // Key light from the upper left, in front.
-    const ll = Math.hypot(-0.5, 0.6, 0.62);
-    const Lx = -0.5 / ll;
-    const Ly = 0.6 / ll;
-    const Lz = 0.62 / ll;
-    // The ball rolls a little: the reflection tilts and slides with it.
-    const tilt = this.bvx * 0.05 + Math.sin(this.t * 0.7) * 0.05;
-    const slide = this.bx * 0.6 + this.t * 0.15;
-    const n = STEEL.length;
+    // The ball rolls a little: the reflections tilt and slide with it.
+    const tilt = this.bvx * 0.05 + Math.sin(this.t * 0.7) * 0.06;
+    const slide = this.bx * 0.6 + this.t * 0.4;
     const up = pulse > 0.3 ? 1 : 0;
     for (let py = y0; py <= y1; py += 1) {
       for (let px = x0; px <= x1; px += 1) {
@@ -547,52 +595,34 @@ class Sim {
         const q = nx * nx + ny * ny;
         if (q >= 1) continue;
         const i = py * W + px;
-        pri[i] = 0;
-        // A dark outline keeps the silhouette crisp.
-        if (q > 0.93) {
-          pix[i] = STEEL[2]!;
+        this.layer[i] = 0;
+        // The rim: a thin pink-violet ring, brightest low and to the right
+        // where it faces the lit field.
+        if (q > 0.84) {
+          const face = 0.5 + 0.5 * (nx * 0.5 - ny * 0.85);
+          const lv = Math.floor(face * 2.99);
+          if (lv > 0 || (px + py) % 2 === 0) this.dot(px, py, RIM[lv]!, BALL);
           continue;
         }
-        const nz = Math.sqrt(1 - q);
-        const rx = 2 * nz * nx;
-        const ry = 2 * nz * ny;
-        const rz = 2 * nz * nz - 1;
-        // Hard specular highlight.
-        let sp = Math.max(0, rx * Lx + ry * Ly + rz * Lz);
-        sp *= sp;
-        sp *= sp;
-        sp *= sp;
-        sp *= sp;
-        sp *= sp; // ^32
-        if (sp > 0.45) {
-          pix[i] = STEEL[n - 1]!;
+        // Window light: a band across the upper half, bowed like the
+        // horizon it mirrors and tipping as the ball rocks.
+        const band = ny + 0.55 * nx * nx + tilt * nx;
+        if (band > 0.34 && band < 0.56) {
+          const e =
+            (Math.min(band - 0.34, 0.56 - band) / 0.11) * (1.15 - nx * nx);
+          const lv = Math.min(3, Math.floor(e * 4) + up);
+          if (lv > 0 || (px + py) % 2 === 0) this.dot(px, py, SPEC[lv]!, BALL);
           continue;
         }
-        // The reflected horizon: an arc just below the middle that bows
-        // down toward the rim, tipping as the ball rocks.
-        const hz = ny + 0.08 + 0.22 * nx * nx + tilt * nx;
-        let v: number;
-        if (hz > 0.07) {
-          // Sky: white just over the horizon, silver toward the top.
-          v = 0.97 - 0.4 * smoothstep(0.07, 1.3, hz) + sp * 0.6;
-          // Grazing rim on the sky side dims a little.
-          if (q > 0.8) v -= (q - 0.8) * 1.4;
-        } else if (hz > -0.07) {
-          // The dark band where the horizon reflects.
-          const u = hz / 0.07;
-          v = 0.02 + 0.08 * u * u;
-        } else {
-          // Ground: the stripe field squeezed toward the horizon and bent
-          // round the sphere.
-          const d = 1 / (0.05 - hz);
-          const ph = d * 0.45 + nx * d * 0.25 + slide;
-          const band = Math.floor(ph * 2) & 3;
-          const dim = (band & 1 ? 3 : 0) + (q < 0.6 ? 1 : 0);
-          pix[i] = STRIPES[band]![Math.min(LV - 1, dim + up)]!;
-          continue;
+        // Lower half: the field's lines, squeezed toward the horizon.
+        if (ny < -0.12) {
+          const d = 1 / (0.1 - ny);
+          const ph = d * 1.6 + nx * d * 1.1 + slide;
+          if (ph - Math.floor(ph) < 0.22) {
+            const lv = q > 0.5 ? 1 : ny < -0.5 ? 2 : 0;
+            this.dot(px, py, REFL[lv]!, BALL);
+          }
         }
-        v = clamp(v + 0.04 * pulse);
-        pix[i] = STEEL[Math.min(n - 1, Math.round(v * (n - 1)))]!;
       }
     }
   }
@@ -604,16 +634,14 @@ class Sim {
     const beat = (((n % 4) + 4) % 4) + 1;
     const hot = this.beat - n < 0.18;
     // Inside the band's feathered edges (the page fades over the top and
-    // bottom fifth, and the caption sits over the lower edge).
-    // A narrow band has no room beside the ball: the HUD goes low.
-    const top = Math.round(rows * (this.cols < 100 ? 0.66 : 0.22));
-    const bottom = Math.round(rows * (this.cols < 100 ? 0.72 : 0.7));
+    // bottom fifth). A narrow band has no room beside the ball: it goes low.
+    const narrow = this.cols < 100;
+    const y = Math.round(rows * (narrow ? 0.72 : 0.24));
     const hud = ` ${BPM} bpm  bar ${bar}  beat ${beat} `;
-    let x = this.cols < 100 ? 2 : this.cols - 2 - hud.length;
-    x = this.text(grid, x, top, ` ${BPM} bpm`, HUD);
-    x = this.text(grid, x, top, `  bar ${bar}`, HUD);
-    this.text(grid, x, top, `  beat ${beat} `, hot ? HUD_HI : HUD);
-    this.text(grid, 2, bottom, ` lines ${this.lines} `, HUD);
+    let x = narrow ? 2 : this.cols - 2 - hud.length;
+    x = this.text(grid, x, y, ` ${BPM} bpm`, HUD);
+    x = this.text(grid, x, y, `  bar ${bar}`, HUD);
+    this.text(grid, x, y, `  beat ${beat} `, hot ? HUD_HI : HUD);
   }
 
   text(grid: AsciiGrid, x: number, y: number, s: string, color: number) {
@@ -675,13 +703,13 @@ const currents: SceneDef = {
   id: "currents",
   title: "Currents",
   caption:
-    "A chrome ball sits in a field of dense violet and lilac diagonal stripes that turn liquid around and below it, rippling into fingerprint swirls, with a red line running into the ball and an orange-yellow line leaving it; rings pulse out on every beat.",
+    "A small dark chrome ball sits in a field of fine violet lines, like an engraving on black, that fan out toward the viewer, part around the ball and wobble like liquid below it, with a thin red line running into the ball and an orange line leaving it; rings pulse out on every beat.",
   physics: [
-    "Stripes are bands of a phase field: φ = (p·n)/period, n the normal to a line 32° off vertical.",
-    "Domain warp: φ += m(p)·w(p − flow·t), m rising near the ball and downstream; near the ball φ bends toward |p − ball|, so the lines curl into rings.",
-    "Ripples (each beat, hover, click) add a travelling ring a·e^(−u²/σ²)·sin(ku) to φ, u the distance from its front.",
-    "Chrome: mirror ray r = v − 2(v·n)n picks sky, a dark horizon band or the stripes; plus a (r·l)⁶⁴ specular.",
-    "Braille cells: the most common dot colour becomes the cell background, the next the dots, so bands stay solid.",
+    "Lines are level sets of a phase φ = K·atan2(p − v) + sway: rays from a vanishing point v far above, so they spread toward the viewer.",
+    "Round the ball the plane is warped by potential flow past a cylinder: streamlines ψ = n·(1 − a²/r²).",
+    "Below it the lines wobble and a street of small eddies twists them, each a rotation e^(−d²/s²) about a drifting centre.",
+    "Ripples (each beat, hover, click) push the plane radially by a·e^(−u²/σ²)·sin(ku), u the distance from the ring's front.",
+    "A dot is lit where φ crosses a whole number between it and its neighbour: lines one braille dot wide.",
   ],
   hint: "hover to stir, click to kick",
   colors: pal.colors,
