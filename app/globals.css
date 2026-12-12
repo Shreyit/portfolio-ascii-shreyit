@@ -1713,42 +1713,20 @@ button:disabled {
   }
 }
 
-/* The fold-down table: a laminate top lit from the window, a thick front
-   edge with a metal trim, and two hinge brackets under it. The terminal
-   window floats in the middle; ticket, clock and coffee sit around it. */
+/* The desk under the window: the carriage wall carries fairy lights and
+   shelves either side of the monitor, and a laminate table top (lit from
+   the window) runs under the monitor's foot, the keyboard and the props,
+   finished with a thick front edge, a metal trim and two hinge brackets. */
 .train-table {
   --table: #3a2c3c;
   --table-far: #2a2030;
   --table-edge: #1c1520;
   --table-trim: #8a7a8e;
+  --shelf-gap: clamp(var(--space-3), 2.2vw, 2.25rem);
   position: relative;
-  margin-top: var(--space-2);
   margin-inline: calc(-1 * clamp(var(--space-1), 1vw, var(--space-4)));
-}
-
-.train-table-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 42rem) minmax(0, 1fr);
-  align-items: end;
-  gap: var(--space-4);
-  padding: var(--space-6) var(--space-4) var(--space-4);
-  border-radius: 10px 10px 0 0;
-  background:
-    radial-gradient(
-      ellipse 60% 90% at 50% 0%,
-      color-mix(in srgb, var(--rim) 10%, transparent),
-      transparent 70%
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 3px,
-      rgb(255 255 255 / 0.012) 3px 4px
-    ),
-    linear-gradient(180deg, var(--table-far), var(--table) 55%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-  color: var(--hud);
-  font-size: 0.6875rem;
-  line-height: 1.2;
+  padding-top: var(--space-1);
+  overflow-x: clip;
 }
 
 .train-table-edge {
@@ -1786,61 +1764,546 @@ button:disabled {
   scale: -1 1;
 }
 
+/* Props on the table either side of the keyboard: the lamp and the
+   ticket on the left, the coffee and its install log on the right. */
 .train-props {
   position: relative;
   z-index: 1;
-  display: grid;
-  gap: var(--space-4);
-  align-content: end;
-  padding-bottom: var(--space-2);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-bottom: var(--space-3);
+  color: var(--hud);
+  font-size: 0.6875rem;
+  line-height: 1.2;
 }
 
+/* The lamp stands at the back; the ticket lies in front of it, nearer. */
 .train-props--left {
+  grid-area: lprops;
+  display: grid;
+  align-items: start;
   justify-items: end;
 }
 
+.train-props--left > * {
+  grid-area: 1 / 1;
+}
+
+.train-props--left .lamp {
+  justify-self: start;
+  margin-left: 8%;
+}
+
+.train-props--left .train-ticket {
+  align-self: end;
+}
+
 .train-props--right {
-  justify-items: start;
+  grid-area: rprops;
+  justify-content: flex-start;
+  padding-bottom: var(--space-2);
 }
 
-@media (min-width: 75.0625rem) {
-  .train-table-top {
-    column-gap: 2.5rem;
-  }
-}
-
-/* Not enough table for props on both sides: the window moves left and the
-   props gather on its right. */
-@media (min-width: 40.0625rem) and (max-width: 75rem) {
-  .train-table-top {
-    grid-template-columns: minmax(0, 40rem) auto;
-    grid-template-rows: 1fr auto;
-    grid-template-areas:
-      "win left"
-      "win right";
-    justify-content: center;
-    align-items: end;
-    /* Room for the keyboard's near corners, which the perspective widens. */
-    column-gap: var(--space-8);
-  }
-
-  .desk {
-    grid-area: win;
-  }
-
-  .train-props--left {
-    grid-area: left;
-    justify-items: start;
-  }
-
-  .train-props--right {
-    grid-area: right;
-  }
-}
-
-:where(.train-props) pre {
+:where(.train-props, .shelf) pre {
   margin: 0;
   font: inherit;
+}
+
+/* Fairy lights ---------------------------------------------------------- */
+
+/* A thin dark wire sagging between pins along the top of the wall, small
+   bulbs hanging off it, each glowing (a box-shadow, no blur filter) and
+   twinkling on its own slow beat. The monitor hangs in front of it. */
+.fairy {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(2.25rem, 4.5vw, 3.75rem);
+  pointer-events: none;
+}
+
+.fairy svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fairy path {
+  fill: none;
+  stroke: #4a3e3a;
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+
+.fairy-bulb {
+  --bulb: #ffe3ae;
+  --bulb-hot: #fff6e2;
+  position: absolute;
+  width: 6px;
+  height: 8px;
+  margin: 1px 0 0 -3px;
+  border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%;
+  background: radial-gradient(
+    circle at 50% 60%,
+    var(--bulb-hot),
+    var(--bulb) 55%,
+    color-mix(in srgb, var(--bulb) 70%, #000) 100%
+  );
+  box-shadow:
+    0 0 4px 1px color-mix(in srgb, var(--bulb) 75%, transparent),
+    0 0 12px 4px color-mix(in srgb, var(--bulb) 28%, transparent);
+  animation: fairy-twinkle var(--p, 3s) ease-in-out var(--d, 0s) infinite;
+}
+
+/* The socket: a dark cap where the bulb meets the wire. */
+.fairy-bulb::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 1px;
+  width: 3px;
+  height: 2px;
+  border-radius: 1px 1px 0 0;
+  background: #3a2f2c;
+}
+
+.fairy-bulb--gold {
+  --bulb: #f6c177;
+  --bulb-hot: #ffe7bd;
+}
+
+.fairy-bulb--rose {
+  --bulb: #f1a7a3;
+  --bulb-hot: #ffe2dd;
+}
+
+@keyframes fairy-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.5;
+  }
+  55% {
+    opacity: 0.62;
+  }
+}
+
+/* Shelves --------------------------------------------------------------- */
+
+/* Three wall shelves a side, each a bay of books (and a plant, a framed
+   print, a little cat, a clock) on a plank with two small brackets. The
+   left side's things gather towards the monitor; the right side's start
+   from it. Books that do not fit wrap out of sight above the bay. */
+.shelves {
+  --plank: #3b2d35;
+  --plank-hi: #574351;
+  --plank-edge: #22181f;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: clamp(1.75rem, 3.6vw, 3rem);
+  padding-bottom: var(--space-5);
+}
+
+.shelves--left {
+  grid-area: lshelf;
+}
+
+.shelves--right {
+  grid-area: rshelf;
+}
+
+.shelf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.shelf-bay {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  align-content: flex-start;
+  column-gap: 2px;
+  row-gap: 100%;
+  min-height: 3.5rem;
+  padding-inline: 3%;
+  overflow: hidden;
+}
+
+.shelves--left .shelf-bay {
+  flex-direction: row-reverse;
+}
+
+.shelf-plank {
+  position: relative;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    var(--plank-hi) 0 1px,
+    var(--plank) 1px 70%,
+    var(--plank-edge)
+  );
+  box-shadow: 0 5px 8px -2px rgb(var(--shade) / calc(0.5 * var(--shade-k)));
+}
+
+/* Two brackets under the plank. */
+.shelf-plank::before,
+.shelf-plank::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 14%;
+  width: 9px;
+  height: 11px;
+  background: var(--plank-edge);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.shelf-plank::after {
+  left: auto;
+  right: 14%;
+  scale: -1 1;
+}
+
+/* The lowest shelf rests on the table: no brackets. */
+.shelf:last-child .shelf-plank::before,
+.shelf:last-child .shelf-plank::after {
+  display: none;
+}
+
+/* A book: a spine of its own height and thickness, coloured from Rosé Pine
+   Moon (softened), with two gilt bands and the title running down it. */
+.book {
+  --c: #393552;
+  --ink: rgb(240 236 255 / 0.82);
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--w) * 0.86);
+  height: calc(var(--h) * 1%);
+  border-radius: 2px 2px 1px 1px;
+  background:
+    linear-gradient(
+      180deg,
+      transparent 7%,
+      rgb(246 193 119 / 0.45) 7% 8.5%,
+      transparent 8.5% 91.5%,
+      rgb(246 193 119 / 0.45) 91.5% 93%,
+      transparent 93%
+    ),
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.28),
+      rgb(255 255 255 / 0.1) 22%,
+      transparent 40%,
+      transparent 78%,
+      rgb(0 0 0 / 0.3)
+    ),
+    var(--c);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+  overflow: hidden;
+}
+
+.book--lean {
+  rotate: var(--lean);
+  transform-origin: 0 100%;
+  margin-inline: 0.35rem;
+}
+
+.book--lean-r {
+  transform-origin: 100% 100%;
+}
+
+.book-title {
+  max-height: 80%;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  color: var(--ink);
+  font: 700 0.5rem / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+.book--base {
+  --c: #232136;
+}
+.book--surface {
+  --c: #2f2b47;
+}
+.book--overlay {
+  --c: #423d5e;
+}
+.book--iris {
+  --c: #8f7bb0;
+  --ink: #1f1d30;
+}
+.book--rose {
+  --c: #c4817f;
+  --ink: #2a1f28;
+}
+.book--gold {
+  --c: #d4a464;
+  --ink: #2a2014;
+}
+.book--love {
+  --c: #b75a78;
+}
+.book--foam {
+  --c: #7fa9b1;
+  --ink: #17242a;
+}
+.book--pine {
+  --c: #31708a;
+}
+.book--cream {
+  --c: #e6d6bd;
+  --ink: #3a2c2a;
+}
+
+/* A bookend: a dark L of metal. */
+.bookend {
+  flex: none;
+  width: 0.7rem;
+  height: 48%;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #6e6a86, #393552);
+  clip-path: polygon(0 0, 30% 0, 30% 82%, 100% 82%, 100% 100%, 0 100%);
+}
+
+.shelves--left .bookend {
+  scale: -1 1;
+}
+
+/* A potted plant: a terracotta pot and five leaves fanning out of it. */
+.plant {
+  position: relative;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  width: 2.4rem;
+  height: 78%;
+  margin-inline: 0.9rem;
+}
+
+.plant-leaves {
+  position: absolute;
+  inset: 0 0 1rem;
+}
+
+.plant-leaves i {
+  --r: 0deg;
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 0.25rem);
+  width: 0.5rem;
+  height: 70%;
+  border-radius: 100% 0;
+  background: linear-gradient(90deg, #5f8f6e, #86b48d);
+  transform-origin: 50% 100%;
+  rotate: var(--r);
+}
+
+.plant-leaves i:nth-child(1) {
+  --r: -48deg;
+  height: 55%;
+}
+.plant-leaves i:nth-child(2) {
+  --r: -20deg;
+  height: 80%;
+}
+.plant-leaves i:nth-child(3) {
+  --r: 4deg;
+  height: 95%;
+  background: linear-gradient(90deg, #6f9f78, #9cc59e);
+}
+.plant-leaves i:nth-child(4) {
+  --r: 26deg;
+  height: 72%;
+}
+.plant-leaves i:nth-child(5) {
+  --r: 52deg;
+  height: 50%;
+}
+
+.plant-pot {
+  position: relative;
+  width: 1.6rem;
+  height: 1.1rem;
+  background: linear-gradient(180deg, #d68a6a 0 22%, #b8694d 22%, #8f4e3a);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
+}
+
+/* A small framed print: a dusk over hills, matted, in a thin dark frame,
+   standing on the shelf and leaning back a touch. */
+.frame {
+  flex: none;
+  display: grid;
+  width: 2.6rem;
+  height: 64%;
+  margin-inline: 0.3rem;
+  padding: 3px;
+  border-radius: 2px;
+  background: #2a2230;
+  box-shadow:
+    inset 0 0 0 1px #4a3e52,
+    0 3px 5px rgb(0 0 0 / 0.35);
+  rotate: -2deg;
+}
+
+.frame-art {
+  border: 3px solid #efe6d6;
+  background:
+    radial-gradient(circle at 66% 48%, #ffe2a8 0 12%, transparent 13%),
+    linear-gradient(180deg, transparent 60%, #5b4566 60% 72%, #2d2236 72%),
+    linear-gradient(180deg, #8a74c0, #e98fae 55%, #ffbf86);
+}
+
+/* A tiny cat figurine, sitting very still. */
+.shelf-cat {
+  flex: none;
+  align-self: flex-end;
+  margin-inline: 0.2rem;
+  color: #f6c177;
+  font: 700 0.5rem / 1.1 var(--font-mono);
+}
+
+/* A short stack of notebooks lying flat. */
+.stack {
+  flex: none;
+  display: grid;
+  align-content: end;
+  gap: 1px;
+}
+
+.stack-book {
+  padding: 1px 0.4rem;
+  border-radius: 1px;
+  background: #393552;
+  color: #e0def4;
+  font: 700 0.4375rem / 1.25 var(--font-mono);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+.stack-book:nth-child(1) {
+  margin-inline: 0.2rem 0.1rem;
+  background: #c4817f;
+  color: #2a1f28;
+}
+
+.stack-book:nth-child(2) {
+  background: #255a70;
+  color: #f2f0ff;
+}
+
+.stack-book:nth-child(3) {
+  margin-inline: 0.1rem 0.3rem;
+  background: #e6d6bd;
+  color: #3a2c2a;
+}
+
+/* Lamp ------------------------------------------------------------------ */
+
+/* A small table lamp: a warm shade on a brass stem, lit from inside, with
+   a soft pool of light on the table (a static gradient). */
+.lamp {
+  position: relative;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  width: 3.75rem;
+  height: 6.5rem;
+  align-content: end;
+}
+
+.lamp-shade {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 3.4rem;
+  height: 2.4rem;
+  translate: -50% 0;
+  background:
+    linear-gradient(180deg, transparent 80%, #fff0cc 80%),
+    linear-gradient(180deg, #f6c177, #e9a96a);
+  clip-path: polygon(24% 0, 76% 0, 100% 100%, 0 100%);
+  box-shadow: inset 0 -3px 0 #ffe9b8;
+}
+
+.lamp-stem {
+  position: absolute;
+  top: 2.3rem;
+  bottom: 0.4rem;
+  left: calc(50% - 2px);
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #8a6a3a, #e0b878 50%, #8a6a3a);
+}
+
+.lamp-base {
+  position: relative;
+  width: 2.6rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #e0b878, #7a5a30);
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.4);
+}
+
+.lamp-pool {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: -1.2rem;
+  width: 15rem;
+  height: 8.5rem;
+  translate: -50% 0;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 62%,
+    rgb(255 205 140 / 0.2),
+    rgb(255 190 120 / 0.07) 55%,
+    transparent 72%
+  );
+  pointer-events: none;
+}
+
+/* Sticky note ---------------------------------------------------------- */
+
+.sticky {
+  position: absolute;
+  z-index: 2;
+  top: 3.6rem;
+  right: -2.1rem;
+  width: 3.4rem;
+  padding: 0.45rem 0.3rem 0.35rem;
+  background: linear-gradient(180deg, #f8d98a 0 18%, #f6c177 18%);
+  color: #3a2a18;
+  font: 700 0.625rem / 1.15 var(--font-mono);
+  text-align: center;
+  rotate: 5deg;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.sticky small {
+  font-weight: 500;
+  font-size: 0.5rem;
+  opacity: 0.75;
 }
 
 /* The desk ------------------------------------------------------------ */
@@ -1852,17 +2315,61 @@ button:disabled {
 .desk {
   --rp-iris: #c4a7e7;
   --rp-rose: #ea9a97;
+  --mon: 42rem;
   position: relative;
   isolation: isolate;
   display: grid;
-  justify-items: center;
+  grid-template-columns:
+    minmax(4.5rem, 1fr) minmax(0, var(--mon))
+    minmax(4.5rem, 1fr);
+  grid-template-areas:
+    "lshelf monitor rshelf"
+    "lprops front rprops";
+  column-gap: var(--shelf-gap);
+  padding-inline: var(--space-3);
   width: 100%;
   min-width: 0;
+}
+
+.desk > .monitor {
+  grid-area: monitor;
+  z-index: 1;
+}
+
+.desk > .desk-front {
+  grid-area: front;
+}
+
+/* The table top: from just under the monitor's foot to the front edge,
+   right across the desk, lit from the window. */
+.desk-surface {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  z-index: -1;
+  margin-top: -14px;
+  margin-inline: calc(-1 * var(--space-3));
+  border-radius: 10px 10px 0 0;
+  background:
+    radial-gradient(
+      ellipse 60% 120% at 50% 0%,
+      color-mix(in srgb, var(--rim) 9%, transparent),
+      transparent 70%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 3px,
+      rgb(255 255 255 / 0.012) 3px 4px
+    ),
+    linear-gradient(180deg, var(--table-far), var(--table) 45%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 -1px 0 rgb(0 0 0 / 0.25);
 }
 
 /* Bias lighting: an LED strip behind the panel washing the wall in iris
    and rose. A plain gradient (no blur). */
 .desk-bias {
+  grid-area: monitor;
   position: absolute;
   z-index: -1;
   top: -9%;
@@ -1942,7 +2449,7 @@ button:disabled {
 .monitor-stand {
   position: relative;
   width: 100%;
-  height: 2.75rem;
+  height: 2.25rem;
 }
 
 .monitor-neck {
@@ -1991,7 +2498,9 @@ button:disabled {
   container-type: inline-size;
   position: relative;
   width: 100%;
-  height: 22cqi;
+  /* The height the tipped plane covers: a share of its own width. */
+  aspect-ratio: 100 / 24.5;
+  min-height: 0;
   margin-top: -4px;
   perspective: 1100px;
   perspective-origin: 50% -30%;
@@ -2410,10 +2919,12 @@ button:disabled {
 }
 
 .train-ticket {
+  position: relative;
   padding: 0 0.25ch;
-  font-size: 0.625rem;
+  font-size: 0.5rem;
+  line-height: 1.25;
   color: #f0dcb4;
-  background: rgb(240 220 180 / 0.06);
+  background: rgb(240 220 180 / 0.08);
   rotate: -1.5deg;
 }
 
@@ -2421,7 +2932,7 @@ button:disabled {
    slipping out past it, and a Homebrew install looping beside it. */
 .train-brew {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-1);
   justify-items: start;
 }
 
@@ -2430,6 +2941,28 @@ button:disabled {
   --mug: var(--hud);
   position: relative;
   color: var(--mug);
+}
+
+/* A cork coaster under the mug. */
+.train-coaster {
+  position: absolute;
+  left: -0.4ch;
+  bottom: -0.35em;
+  width: 11.5ch;
+  height: 0.9em;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+        circle at 30% 40%,
+        rgb(0 0 0 / 0.12) 0 1px,
+        transparent 1.5px
+      )
+      0 0 / 5px 4px,
+    linear-gradient(180deg, #b98a5c, #8c6440);
+  box-shadow:
+    0 2px 0 #5e4128,
+    0 4px 6px rgb(0 0 0 / 0.35);
+  z-index: -1;
 }
 
 .train-drip {
@@ -2469,7 +3002,7 @@ button:disabled {
     opacity: 1;
   }
   100% {
-    translate: 0 1.8em;
+    translate: 0 1.1em;
     opacity: 0;
   }
 }
@@ -2516,7 +3049,7 @@ button:disabled {
   --log-cmd: #ea9a97;
   --log-ok: #f6c177;
   color: var(--hud-dim);
-  font-size: 0.625rem;
+  font-size: 0.5rem;
 }
 
 .train-brewlog-cmd {
@@ -2617,6 +3150,19 @@ button:disabled {
   }
 }
 
+/* Medium widths: a narrower monitor; the props shrink to what fits
+   beside the keyboard (the lamp and the coffee). */
+@media (max-width: 75rem) {
+  .desk {
+    --mon: 38rem;
+  }
+
+  .train-ticket,
+  .train-brewlog {
+    display: none;
+  }
+}
+
 @media (max-width: 40rem) {
   .train-glass {
     --led-cols: 96;
@@ -2646,10 +3192,50 @@ button:disabled {
     display: none;
   }
 
-  /* The window takes the table; the props stay in the bag. */
-  .train-table-top {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-4) var(--space-2) var(--space-3);
+  /* The monitor takes the wall; one short shelf of books runs above it
+     (the top shelf of each side, meeting in the middle), the rest of the
+     shelves and the props stay in the bag. */
+  .desk {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "lshelf rshelf"
+      "monitor monitor"
+      "front front";
+    column-gap: 0;
+    padding-inline: var(--space-2);
+  }
+
+  .desk-surface {
+    grid-row: 3;
+    margin-inline: calc(-1 * var(--space-2));
+  }
+
+  .shelf:not(:first-child),
+  .sticky {
+    display: none;
+  }
+
+  .shelves {
+    padding: 1.6rem 0 var(--space-2);
+  }
+
+  .shelf-bay {
+    flex: none;
+    height: 4.25rem;
+    min-height: 0;
+    padding-inline: 2%;
+  }
+
+  .book-title {
+    font-size: 0.4375rem;
+  }
+
+  .shelves--left .shelf-plank {
+    border-radius: 2px 0 0 2px;
+  }
+
+  .shelves--right .shelf-plank {
+    border-radius: 0 2px 2px 0;
   }
 
   .train-props,
@@ -2673,7 +3259,7 @@ button:disabled {
   }
 
   .desk-front {
-    height: 27cqi;
+    aspect-ratio: 100 / 30;
   }
 
   .kb {
@@ -2703,6 +3289,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fairy-bulb,
   .train-tag,
   .train-steam i,
   .train-drip i,
@@ -4709,6 +5296,45 @@ html {
   --table-far: #b89a72;
   --table-edge: #7d5f43;
   --table-trim: #a89a8a;
+}
+
+/* Pale wood shelves and a brass-free wire on the daylight wall. */
+:root[data-theme="light"] .shelves {
+  --plank: #a98663;
+  --plank-hi: #c9a882;
+  --plank-edge: #7a5a3e;
+}
+
+:root[data-theme="light"] .fairy path {
+  stroke: #8a7563;
+}
+
+:root[data-theme="light"] .fairy-bulb {
+  --bulb: #f2b65a;
+  --bulb-hot: #fff1c8;
+  box-shadow:
+    0 0 0 0.5px rgb(120 70 20 / 0.45),
+    0 0 5px 1px rgb(242 170 70 / 0.7),
+    0 0 12px 4px rgb(242 170 70 / 0.3);
+}
+
+:root[data-theme="light"] .fairy-bulb--rose {
+  --bulb: #e98a86;
+}
+
+:root[data-theme="light"] .fairy-bulb::before {
+  background: #6b5646;
+}
+
+:root[data-theme="light"] .frame {
+  background: #5a4636;
+  box-shadow:
+    inset 0 0 0 1px #7a624d,
+    0 3px 5px rgb(60 40 20 / 0.25);
+}
+
+:root[data-theme="light"] .shelf-cat {
+  color: #b4532a;
 }
 
 :root[data-theme="light"] .train-ticket {

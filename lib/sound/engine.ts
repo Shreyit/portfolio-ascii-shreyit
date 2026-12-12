@@ -1344,61 +1344,84 @@ class WebSoundEngine implements SoundEngine {
         });
         break;
       case "thock":
-        this.thock(bus, t, 1);
+        this.thock(bus, t, false);
         break;
       case "thock-space":
-        // A longer cap on stabilisers: lower, rounder, a second tick as
-        // the far end lands.
-        this.thock(bus, t, 0.72);
-        this.burst(bus, t + rand(0.006, 0.011), {
-          dur: 0.01,
-          type: "lowpass",
-          freq: 2200,
-          q: 0.6,
-          peak: 0.1,
-          attack: 0.0006,
-        });
+        this.thock(bus, t, true);
         break;
     }
   }
 
   /**
-   * A mechanical key bottoming out: a softened click (low-passed noise
-   * around 2-4 kHz) over a short body resonance, with a little random
-   * pitch and level so a run of keys never sounds like one sample.
-   * `depth` < 1 lowers and lengthens it for the big keys.
+   * A lubed linear switch on a gasket-mount board with PBT caps: a soft,
+   * bright top click (band-passed noise around 4-6 kHz), a rounded
+   * "creamy" body with a quick pitch drop, a faint low thud from the case,
+   * then the bottom-out/release clack a beat later at a lower level. Pitch,
+   * level and click brightness vary a little per press so a run of keys
+   * never sounds like one sample. `heavy` (space, enter, backspace) is
+   * deeper and longer, with a soft stabiliser rattle as the far end lands.
    */
-  private thock(dest: AudioNode, t: number, depth: number): void {
-    const p = rand(0.92, 1.08) * depth;
-    const g = rand(0.85, 1.15);
+  private thock(dest: AudioNode, t: number, heavy: boolean): void {
+    const p = rand(0.94, 1.06) * (heavy ? 0.74 : 1);
+    const g = rand(0.88, 1.12);
+    const bright = rand(0.85, 1.15);
+    // The top click: short and soft, more "tok" than "tick".
     this.burst(dest, t, {
-      dur: 0.014,
-      type: "lowpass",
-      freq: 3600 * p,
-      to: 1400 * p,
-      q: 0.7,
-      peak: 0.22 * g,
-      attack: 0.0006,
+      dur: heavy ? 0.013 : 0.009,
+      type: "bandpass",
+      freq: (heavy ? 3900 : 5000) * bright,
+      q: 1.3,
+      peak: 0.15 * g,
+      attack: 0.0005,
     });
-    this.tone(dest, t, {
-      freq: 190 * p,
-      to: 125 * p,
-      glide: 0.04,
-      dur: 0.045 / Math.sqrt(depth),
-      peak: 0.42 * g,
-      attack: 0.0015,
+    // The creamy body: a rounded mid that drops in pitch as the cap lands.
+    this.tone(dest, t + 0.001, {
+      freq: 360 * p,
+      to: 250 * p,
+      glide: 0.028,
+      dur: heavy ? 0.05 : 0.035,
+      peak: 0.3 * g,
+      attack: 0.0012,
       type: "triangle",
     });
-    // The case answering: a faint low thud of pink noise.
-    this.burst(dest, t + 0.002, {
-      color: "pink",
-      dur: 0.03 / depth,
-      type: "lowpass",
-      freq: 520 * p,
-      q: 0.8,
-      peak: 0.12 * g,
-      attack: 0.001,
+    // The case answering: a low, short thud.
+    this.tone(dest, t + 0.002, {
+      freq: 118 * p,
+      to: 92 * p,
+      glide: 0.04,
+      dur: heavy ? 0.07 : 0.05,
+      peak: (heavy ? 0.26 : 0.18) * g,
+      attack: 0.002,
     });
+    // Bottom-out and release: a second, smaller clack a beat later.
+    const back = t + rand(0.025, 0.035);
+    this.burst(dest, back, {
+      dur: 0.006,
+      type: "bandpass",
+      freq: 3300 * bright,
+      q: 1.1,
+      peak: 0.055 * g,
+      attack: 0.0005,
+    });
+    this.tone(dest, back, {
+      freq: 300 * p,
+      to: 240 * p,
+      dur: 0.014,
+      peak: 0.08 * g,
+      attack: 0.001,
+      type: "triangle",
+    });
+    if (!heavy) return;
+    // Stabiliser wire: two faint, uneven ticks as each end settles.
+    for (const at of [rand(0.007, 0.011), rand(0.015, 0.021)])
+      this.burst(dest, t + at, {
+        dur: 0.008,
+        type: "bandpass",
+        freq: 2400 * bright,
+        q: 2.2,
+        peak: 0.045 * g,
+        attack: 0.0005,
+      });
   }
 
   /** Thunder body: rolling brown noise with a few uneven swells. */
