@@ -19,6 +19,21 @@ import {
   shortInstitution,
   type ResumeFacts,
 } from "./receipt-data";
+import {
+  ART_H,
+  ART_W,
+  CARRIAGE_TRAVEL,
+  INKS,
+  LCD,
+  SLOT_X0,
+  SLOT_X1,
+  SLOT_Y,
+  WELL_X0,
+  WELL_X1,
+  printerArt,
+  textWidth,
+  type Layer,
+} from "./printer-art";
 import { RESUME_PDF, resumeMetaLine } from "./resume-file";
 import { ReceiptSection } from "./ReceiptSection";
 
@@ -132,6 +147,88 @@ describe("printed page", () => {
   });
 });
 
+/** Every pixel a layer's paths cover, as "x,y" -> ink. */
+function pixels(layer: Layer): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const { ink, d } of layer.paths) {
+    for (const m of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) {
+      const [x, y, w] = [Number(m[1]), Number(m[2]), Number(m[3])];
+      for (let i = 0; i < w; i++) out.set(`${x + i},${y}`, ink);
+    }
+  }
+  return out;
+}
+
+describe("printer art", () => {
+  const art = printerArt();
+
+  it("only emits whole-pixel runs inside the grid", () => {
+    for (const layer of [
+      art.base,
+      art.carriage,
+      art.led,
+      art.ready,
+      art.busy,
+    ]) {
+      for (const { ink, d } of layer.paths) {
+        expect(INKS).toContain(ink);
+        expect(d).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/);
+      }
+      for (const key of pixels(layer).keys()) {
+        const [x = -1, y = -1] = key.split(",").map(Number);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x).toBeLessThan(ART_W);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThan(ART_H);
+      }
+    }
+  });
+
+  it("merges runs: one path per ink", () => {
+    const inks = art.base.paths.map((p) => p.ink);
+    expect(new Set(inks).size).toBe(inks.length);
+  });
+
+  it("lines the output slot up with the 40-column paper slot", () => {
+    // 46 columns over ART_W pixels: half a column per pixel, slot at 3ch.
+    expect(ART_W).toBe(92);
+    expect(SLOT_X0 / 2).toBe(3);
+    expect((SLOT_X1 - SLOT_X0) / 2).toBe(40);
+    const base = pixels(art.base);
+    for (let x = SLOT_X0; x < SLOT_X1; x++) {
+      expect(base.get(`${x},${SLOT_Y}`)).toBe("slot");
+    }
+  });
+
+  it("keeps the carriage inside the window across its whole sweep", () => {
+    const xs = [...pixels(art.carriage).keys()].map((k) =>
+      Number(k.split(",")[0]),
+    );
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(WELL_X0);
+    expect(Math.max(...xs) + CARRIAGE_TRAVEL).toBeLessThan(WELL_X1);
+    expect(CARRIAGE_TRAVEL).toBeGreaterThan(40);
+    // The four ink cartridges are there.
+    const inks = new Set(art.carriage.paths.map((p) => p.ink));
+    for (const ink of ["cyan", "magenta", "yellow", "black"]) {
+      expect(inks).toContain(ink);
+    }
+  });
+
+  it("fits READY and PRINTING on the LCD", () => {
+    expect(textWidth("PRINTING")).toBeLessThanOrEqual(LCD.w - 2);
+    for (const layer of [art.ready, art.busy]) {
+      for (const key of pixels(layer).keys()) {
+        const [x = -1, y = -1] = key.split(",").map(Number);
+        expect(x).toBeGreaterThanOrEqual(LCD.x);
+        expect(x).toBeLessThan(LCD.x + LCD.w);
+        expect(y).toBeGreaterThanOrEqual(LCD.y);
+        expect(y).toBeLessThan(LCD.y + LCD.h);
+      }
+    }
+    expect(pixels(art.busy).size).toBeGreaterThan(pixels(art.ready).size);
+  });
+});
+
 describe("ReceiptSection", () => {
   it("labels the section and links the PDF", () => {
     render(<ReceiptSection />);
@@ -152,15 +249,19 @@ describe("ReceiptSection", () => {
     expect(screen.getByText(resumeMetaLine())).toBeInTheDocument();
   });
 
-  it("draws the printer in Latin-only glyphs, every row 46 columns", () => {
+  it("draws the printer as pixel art, not text", () => {
     const { container } = render(<ReceiptSection />);
-    const art = container.querySelector("[data-printer-art]")?.textContent;
-    expect(art).toBeTruthy();
-    // READY and PRINTING share one 8-column cell (stacked in a grid).
-    for (const row of (art ?? "").replace("PRINTING", "").split("\n")) {
-      expect(row).toHaveLength(46);
-      // The site font is subset to Latin: no box-drawing fallbacks.
-      expect(row).toMatch(/^[\x20-\x7e\u00b7]*$/);
+    const svg = container.querySelector("svg[data-printer-art]");
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute("aria-hidden", "true");
+    expect(svg).toHaveAttribute("viewBox", `0 0 ${ART_W} ${ART_H}`);
+    expect(svg).toHaveAttribute("shape-rendering", "crispEdges");
+    // No glyphs at all: nothing can fall back to another font.
+    expect(svg?.textContent).toBe("");
+    expect(svg?.querySelectorAll("text")).toHaveLength(0);
+    for (const part of ["carriage", "led", "ready", "busy", "feed"]) {
+      const group = svg?.querySelector(`[data-part="${part}"]`);
+      expect(group?.querySelectorAll("path").length).toBeGreaterThan(0);
     }
   });
 
