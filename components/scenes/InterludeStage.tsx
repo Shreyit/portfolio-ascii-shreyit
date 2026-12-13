@@ -26,7 +26,9 @@ export function InterludeStage(props: {
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const near = useLoadWhenVisible(ref, 0.01);
+  // A viewport and a half ahead: the scene's code, its warm-up and its glyph
+  // atlas are ready before it scrolls in, instead of costing frames mid-scroll.
+  const near = useLoadWhenVisible(ref, 0, "150% 0px");
   const reduced = useReducedMotion();
   const [Live, setLive] = useState<ComponentType<InterludeLiveProps> | null>(
     null,
@@ -35,11 +37,19 @@ export function InterludeStage(props: {
   useEffect(() => {
     if (!near || reduced) return;
     let cancelled = false;
-    void import("./InterludeLive").then((mod) => {
-      if (!cancelled) setLive(() => mod.default);
-    });
+    // Off the scroll's critical frames: do the work when the browser is idle.
+    const idle = window.requestIdleCallback
+      ? window.requestIdleCallback(load, { timeout: 600 })
+      : window.setTimeout(load, 50);
+    function load() {
+      void import("./InterludeLive").then((mod) => {
+        if (!cancelled) setLive(() => mod.default);
+      });
+    }
     return () => {
       cancelled = true;
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      window.clearTimeout(idle);
     };
   }, [near, reduced]);
 

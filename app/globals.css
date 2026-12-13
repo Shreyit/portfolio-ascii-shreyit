@@ -5111,7 +5111,6 @@ html {
   white-space: pre;
   opacity: 0;
   animation: ornament-drift var(--t) linear var(--d) infinite;
-  will-change: transform, opacity;
 }
 
 @keyframes ornament-drift {
@@ -5349,4 +5348,22 @@ html {
   font-variant-ligatures: none;
   --log-cmd: #8a3f5a;
   --log-ok: #6b4a2a;
+}
+
+/* Sections off screen hold their CSS animations (fairy lights, ornaments,
+   steam...): no style, paint or compositing work for what nobody sees.
+   lib/motion/offscreen.ts sets the attribute. */
+[data-offscreen] *,
+[data-offscreen]::before,
+[data-offscreen]::after {
+  animation-play-state: paused !important;
+}
+
+/* Lowest effects tier (lib/perf/governor.ts): drop purely decorative motion. */
+[data-fx="low"] :is(.ornament, .fairy-bulb, .fairy-lights *) {
+  animation: none !important;
+}
+
+[data-fx="low"] .ornaments {
+  display: none;
 }
