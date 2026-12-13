@@ -963,26 +963,47 @@ export class Camp {
         const hs =
           (a + b) * 0.3 +
           (heat[ra + l]! + heat[ra + r]! + heat[rb + l]! + heat[rb + r]!) * 0.1;
-        const hr = clamp((this.by - y) / (this.hf * 0.5));
-        const half = this.lw * (1.1 - 0.95 * hr);
-        const env =
-          1 - smoothstep(half * 0.4, half * 1.05, Math.abs(x - cen[y]!));
-        const u = clamp(hs / FLAME_PX) * env;
-        if (u > 0.8) {
-          // white-hot core: a solid cell
-          const c = pick(FIRE, 0.3 + u * 0.7);
-          grid.setCode(i, CH.full, c, c);
+        // height above the logs as a fraction of the nominal flame height
+        const hr = clamp(((this.by - y) * 2) / this.hf, 0, 1.6);
+        const dxc = Math.abs(x - cen[y]!);
+        // the silhouette licks: its half-width wobbles with rising noise,
+        // so even a roaring fire keeps a tapering, flickering outline
+        const lick = noise2(x * 0.42, (y * 2 + this.t * 13) * 0.16, 77);
+        const half =
+          this.lw * Math.max(0.12, 1.1 - 0.95 * hr) * (0.72 + 0.56 * lick);
+        const env = 1 - smoothstep(half * 0.35, half * 1.05, dxc);
+        // heat is tone-mapped (soft knee, never a hard clip) and then
+        // capped by height: only a small, low core may reach white; the
+        // body tops out at yellow, the tongues at orange and red
+        const hrc = clamp(hr / 1.3);
+        const core =
+          (1 - smoothstep(0.03, 0.26, hr)) *
+          (1 - smoothstep(0.12, 0.5, dxc / Math.max(1, half)));
+        const cap = 0.46 + 0.28 * (1 - hrc) + 0.26 * core;
+        // rising grain (per sub-pixel) and dark lanes that split the upper
+        // body into separate tongues; tall flames thin out to strokes
+        const ys = y * 2 + this.t * 20;
+        const ga = noise2(x * 0.8, ys * 0.34, 91) - 0.5;
+        const gb = noise2(x * 0.8, (ys + 1) * 0.34, 91) - 0.5;
+        const gn = (ga + gb) * 0.5;
+        const lane = smoothstep(0.12, 0.8, hr) * gn * 1.1;
+        const fade = 1 - 0.5 * smoothstep(0.75, 1.5, hr);
+        const tone = (h: number) => 1 - Math.exp(-2.1 * (h / FLAME_PX));
+        const u = clamp((tone(hs) + lane) * env * fade);
+        const col = (v: number, g: number) =>
+          pick(FIRE, Math.min(cap, 0.14 + v * 0.92 + g * 0.34));
+        if (u > 0.6) {
+          // body: two sub-pixels per cell, each from its own heat and
+          // grain, so the automaton's texture shows instead of a slab
+          const ta = clamp((tone(a) * 0.5 + tone(hs) * 0.5 + lane) * env);
+          const tb = clamp((tone(b) * 0.5 + tone(hs) * 0.5 + lane) * env);
+          grid.setCode(i, CH.upper, col(ta, ga), col(tb, gb));
           continue;
         }
-        if (u > 0.42) {
-          // body: shade glyphs over a darker flame background
-          const c = u > 0.66 ? CH.dark : u > 0.54 ? CH.medium : CH.light;
-          grid.setCode(
-            i,
-            c,
-            pick(FIRE, 0.32 + u * 0.68),
-            pick(FIRE, 0.08 + u * 0.5),
-          );
+        if (u > 0.4) {
+          // fringe: shade glyphs over a darker flame background
+          const c = u > 0.53 ? CH.dark : u > 0.46 ? CH.medium : CH.light;
+          grid.setCode(i, c, col(u + 0.08, gn), col(u * 0.55, gn));
           continue;
         }
         if (u > 0.1) {
@@ -998,7 +1019,7 @@ export class Camp {
           grid.setCode(
             i,
             c,
-            pick(FIRE, 0.18 + u * 0.95),
+            col(u + 0.12, gn),
             u > 0.3 ? pick(FIRE, u * 0.3) : this.under(i, m, x, y, L),
           );
           continue;

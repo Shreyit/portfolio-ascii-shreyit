@@ -64,6 +64,10 @@ const PARROT = pal.ramp(["#1d4f8a", "#2f9fd8", "#8ae6ee"], 3);
 /** Sea turtle: olive-brown shell plates, pale green skin. */
 const SHELL = pal.ramp(["#2e2612", "#5a4a20", "#8a7436", "#c0a65a"], 4);
 const SKIN = pal.ramp(["#55704a", "#9ab886"], 2);
+/** Manta: slate back; ridge, rim and belly borrow the silver fish tones. */
+const MANTA = [pal.add("#16222f"), FISH[2][0]!, FISH[2][1]!, WHITE] as const;
+/** Jellyfish bell's translucent fill: water tinted violet, faint → glow. */
+const JELLY_FILL = [pal.add("#24436e"), pal.add("#3c4782")] as const;
 
 // ------------------------------------------------------------------ glyphs
 const C = (s: string) => s.charCodeAt(0);
@@ -1371,49 +1375,92 @@ export class Reef {
     this.blit(TURTLE_FLIP[stroke]!, x0, y0 + TURTLE_BODY.length, right, lv);
   }
 
-  /** Manta ray seen from above: a dark diamond that beats its wings. */
+  /**
+   * Manta ray seen from above: broad diamond wings whose beat travels
+   * back along the wingtips as a wave, cephalic fins curling forward, white
+   * shoulder marks, a pale rim (the belly showing on the upstroke) so it
+   * stands out from the water, and a thin whip tail.
+   */
   private drawManta() {
     const { cols, t, hpx } = this;
     const P = 47;
     const v = 6.5;
-    const L = Math.max(5, Math.round(cols * 0.036)); // half length, cells
+    const L = Math.max(6, Math.round(cols * 0.044)); // half length, cells
     const local = (t + 8) % P;
-    const run = local * v - L * 2;
-    if (run > cols + L * 2) return;
+    const run = local * v - L * 2.2;
+    if (run > cols + L * 2.2) return;
     const cyc = Math.floor((t + 8) / P);
     const right = (cyc & 1) === 1;
     const cx = right ? run : cols - run;
-    const cy = hpx * 0.28 + 2 * Math.sin(t * 0.5);
-    const flap = 0.55 + 0.45 * Math.cos(t * 1.7);
-    const span = L * 1.25 * flap + 2;
-    const dark = pick(WATER, 0.05);
-    const edge = pick(WATER, 0.45);
-    for (let X = Math.floor(cx - L * 2); X <= Math.ceil(cx + L); X += 1) {
+    const cy = hpx * 0.235 + 1.5 * Math.sin(t * 0.5); // above the schools
+    const beat = t * 1.7;
+    const span0 = L * 1.75;
+    const [back, ridge, rim, belly] = MANTA;
+    const ROOT = -0.62; // where the trailing edge meets the tail
+    const X0 = Math.floor(cx - L * 2.2);
+    const X1 = Math.ceil(cx + L * 1.3);
+    // wing half-span per column (0 off the wings), so the rim can follow
+    // the stepped outline without gaps
+    const hsAt = (X: number) => {
+      const u = ((X + 0.5 - cx) / L) * (right ? 1 : -1);
+      if (u < ROOT || u > 1) return 0;
+      const w = Math.cos(beat - (1 - u) * 1.7);
+      const span = span0 * (0.86 + 0.14 * w);
+      const tip = -0.02 - 0.14 * w; // tips sweep back on the downstroke
+      return u >= tip
+        ? Math.max(2.2, span * ((1 - u) / (1 - tip)) ** 0.62)
+        : Math.max(1.2, span * ((u - ROOT) / (tip - ROOT)) ** 2);
+    };
+    let hsPrev = hsAt(X0 - 1);
+    let hsHere = hsAt(X0);
+    for (let X = X0; X <= X1; X += 1) {
+      const hsNext = hsAt(X + 1);
+      const hs = hsHere;
+      const hsIn = Math.min(hs, hsPrev, hsNext);
+      hsPrev = hsHere;
+      hsHere = hsNext;
       const u = ((X + 0.5 - cx) / L) * (right ? 1 : -1); // +1 head
-      if (u < -2 || u > 1.05) continue;
-      if (u < -0.75) {
-        // the whip tail
-        if (u > -1.9)
-          this.px(X, Math.round(cy + 0.3 * Math.sin(t * 3 + u * 4)), dark);
+      if (u < -2.1 || u > 1.22) continue;
+      if (u < ROOT) {
+        // the whip tail, thinning to a hair
+        if (u > -2)
+          this.px(
+            X,
+            Math.round(cy - 0.5 + 0.7 * Math.sin(t * 2.6 + u * 3)),
+            u > -1.2 ? ridge : back,
+          );
         continue;
       }
-      // wing half-span: a convex leading edge out to pointed tips just
-      // behind the head, then a deeply concave trailing edge
-      const TIP = -0.15;
-      const hs =
-        u >= TIP
-          ? Math.max(1.5, span * ((1 - u) / (1 - TIP)) ** 0.55)
-          : Math.max(1, span * ((u + 0.75) / (TIP + 0.75)) ** 2.4);
+      // the wingbeat as a wave running from the head out to the tips
+      const w = Math.cos(beat - (1 - u) * 1.7);
+      const tip = -0.02 - 0.14 * w;
       for (let Y = Math.floor(cy - hs); Y <= Math.ceil(cy + hs); Y += 1) {
         const a = Math.abs(Y + 0.5 - cy);
         if (a > hs) continue;
-        // the wingtips catch the light as they beat
-        this.px(X, Y, a > hs - 1.3 && a > 2 ? edge : dark);
+        const d = a / hs;
+        let col = back;
+        if ((hs - a < 1.1 || a > hsIn - 0.6) && a > 1.5) {
+          // the rim: the leading edge catches the light; on the upstroke
+          // the pale belly shows along the trailing edge and wingtips
+          col =
+            u >= tip
+              ? w > 0.3 && d > 0.8
+                ? belly
+                : rim
+              : w > -0.2
+                ? belly
+                : rim;
+        } else if (a < 1 && u > -0.45 && u < 0.9)
+          col = ridge; // spine
+        else if (u > 0.25 && u < 0.6 && d > 0.3 && d < 0.55) col = rim; // shoulder marks
+        this.px(X, Y, col);
       }
-      // cephalic fins at the front
-      if (u > 0.85) {
-        this.px(X, Math.round(cy - 1.5), dark);
-        this.px(X, Math.round(cy + 1.5), dark);
+      // cephalic fins: two lobes ahead of the head, curling inward
+      if (u > 0.86) {
+        const f = (u - 0.86) / 0.36;
+        const off = 2.6 - 1.1 * f + 0.3 * Math.sin(t * 3);
+        this.px(X, Math.round(cy - off - 0.5), f > 0.6 ? rim : ridge);
+        this.px(X, Math.round(cy + off - 0.5), f > 0.6 ? rim : ridge);
       }
     }
   }
@@ -1518,14 +1565,40 @@ export class Reef {
         }
       }
     }
-    // bell: a half-ellipse, wide and flat when relaxed, narrow and tall
-    // when contracted: a bright double membrane, radial canals, a ring of
-    // glowing gonads and a frilled skirt under the rim
+    // bell: a rounded dome, wide and flat when relaxed, narrow and tall
+    // when contracted. Inside f < 1 with f = (dx/rx)² + h^1.25, h the
+    // height above the rim (0..1): a smooth arc that meets the rim nearly
+    // upright, never a box. Translucent: the water behind is only tinted.
     const rx = 9 * (0.6 + 0.4 * sc);
     const ry = 7 * (1.4 - 0.4 * sc);
     const bx0 = this.jx + 0.5;
     const by0 = this.jy + 4.5; // rim line, px
     const spin = Math.floor(this.t * 5);
+    const bellF = (x: number, y: number) => {
+      const h = (by0 - y) / ry;
+      const q = (x - bx0) / rx;
+      return q * q + (h > 0 ? h ** 1.25 : 0);
+    };
+    // the faint inner glow: tint the cells the bell covers, brightest
+    // under the crown and when the bell squeezes (sc < 1)
+    const glowK = 0.55 + 0.45 * clamp(1.4 - sc);
+    {
+      const r0 = Math.max(2, Math.floor((by0 - ry) / 2));
+      const r1 = Math.min(this.rows - 1, Math.floor(by0 / 2));
+      const c0 = Math.max(0, Math.floor(bx0 - rx));
+      const c1 = Math.min(cols - 1, Math.ceil(bx0 + rx));
+      for (let r = r0; r <= r1; r += 1) {
+        for (let x = c0; x <= c1; x += 1) {
+          const i = r * cols + x;
+          if (this.kind[i] === 1 || this.kind[i] === 2) continue;
+          if (this.pst[i] === this.stamp) continue;
+          const f = bellF(x + 0.5, r * 2 + 1);
+          if (f >= 0.8 || r * 2 + 1 > by0) continue;
+          const g = (1 - f) * glowK;
+          if (g > 0.25) this.bg[i] = g > 0.55 ? JELLY_FILL[1] : JELLY_FILL[0];
+        }
+      }
+    }
     const dx0 = Math.floor((bx0 - rx - 1) * 2);
     const dx1 = Math.ceil((bx0 + rx + 1) * 2);
     const dy0 = Math.floor((by0 - ry - 1) * 2);
@@ -1545,23 +1618,26 @@ export class Reef {
           }
           continue;
         }
-        const e = Math.sqrt(u * u + v * v);
-        if (e > 1.06) continue;
+        const f = bellF(x, y);
+        if (f > 1.02) continue;
+        // distance to the edge in px: (1 - f) over the field's gradient
+        const h = -v;
+        const gx = (2 * u) / rx;
+        const gy = (1.25 * Math.max(0.05, h) ** 0.25) / ry;
+        const dist = (1 - f) / Math.hypot(gx, gy);
         let lv = -1;
-        if (e > 0.9)
-          lv = 0.92 + 0.08 * -v; // outer membrane
-        else if (Math.abs(e - 0.74) < 0.05 && v < -0.2)
-          lv = 0.6; // inner
-        else if (Math.hypot(u + 0.3, v + 0.72) < 0.16)
-          lv = 1; // highlight
-        else if (Math.abs(e - 0.45) < 0.07 && v < -0.1) {
-          // gonads: four glowing loops that shimmer round the ring
-          if ((Xd + Yd + spin) % 3 !== 0) lv = 0.85;
-        } else {
-          const ang = Math.atan2(u, -v);
-          const canal = Math.abs(((ang * 8) / Math.PI) % 1);
-          if ((canal < 0.08 || canal > 0.92) && (Yd & 1) === 0) lv = 0.45;
-          else if ((Xd * 3 + Yd * 5) % 11 === 0) lv = 0.3; // speckle
+        if (dist < 0.75)
+          lv = 0.9 + 0.1 * h; // the bright rim, solid all round the arc
+        else if (Math.hypot(u + 0.32, h - 0.62) < 0.13)
+          lv = 1; // a glint high on the crown
+        else if (Math.abs(f - 0.3) < 0.05 && h > 0.25) {
+          // gonads: four faint loops round the crown, shimmering
+          if ((Xd + Yd + spin) % 3 !== 0) lv = 0.7;
+        } else if (dist > 1.4) {
+          // radial canals running from the crown down to the rim
+          const ang = Math.atan2(u, 0.35 + h);
+          const canal = Math.abs(((ang * 7) / Math.PI) % 1);
+          if ((canal < 0.07 || canal > 0.93) && (Yd & 1) === 0) lv = 0.42;
         }
         if (lv >= 0) this.dot(x, y, lv);
       }
