@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { projectSchema, type ProjectInput } from "@/content/schema";
 import { ProjectShowcase } from "./ProjectShowcase";

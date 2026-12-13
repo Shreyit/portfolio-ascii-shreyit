@@ -21,6 +21,12 @@ interface JobEntry {
 
 const DEFAULT_FPS = 30;
 const MAX_DT_MS = 100;
+/** A scroll this recent counts as "scrolling" (ms). */
+const SCROLL_HOLD_MS = 180;
+/** While scrolling, scenes run at this share of their frame rate... */
+const SCROLL_FPS_SCALE = 0.5;
+/** ...and at most this many redraw per frame, so their cost never stacks. */
+const SCROLL_JOBS_PER_FRAME = 1;
 
 export class Scheduler {
   private jobs = new Map<number, JobEntry>();
@@ -31,6 +37,13 @@ export class Scheduler {
   fpsScale = 1;
   private nextId = 1;
   private tickerCallback: ((timeSeconds: number) => void) | null = null;
+  /** performance.now() of the last scroll event; scrolling supplies the
+   *  motion then, so scenes ease off and the page keeps 60 fps. */
+  private lastScrollMs = -Infinity;
+  private scrollListening = false;
+  private readonly onScroll = () => {
+    this.lastScrollMs = performance.now();
+  };
 
   register(job: SchedulerJob): SchedulerHandle {
     const id = this.nextId;
@@ -42,6 +55,10 @@ export class Scheduler {
       lastRunMs: null,
       errorLogged: false,
     });
+    if (!this.scrollListening && typeof window !== "undefined") {
+      this.scrollListening = true;
+      window.addEventListener("scroll", this.onScroll, { passive: true });
+    }
     if (this.jobs.size === 1) {
       this.tickerCallback = (timeSeconds: number) => {
         this.tick(timeSeconds);
@@ -85,12 +102,25 @@ export class Scheduler {
       return;
     }
     const timeMs = timeSeconds * 1000;
+    const scrolling =
+      typeof performance !== "undefined" &&
+      performance.now() - this.lastScrollMs < SCROLL_HOLD_MS;
+    const scale = this.fpsScale * (scrolling ? SCROLL_FPS_SCALE : 1);
+    let budget = scrolling ? SCROLL_JOBS_PER_FRAME : Infinity;
 
-    for (const entry of this.jobs.values()) {
+    // While scrolling, serve the job that has waited longest first.
+    const entries = scrolling
+      ? [...this.jobs.values()].sort(
+          (a, b) => (a.lastRunMs ?? -Infinity) - (b.lastRunMs ?? -Infinity),
+        )
+      : this.jobs.values();
+
+    for (const entry of entries) {
       if (entry.paused) {
         continue;
       }
-      const fps = (entry.job.fps ?? DEFAULT_FPS) * this.fpsScale;
+      if (budget <= 0) break;
+      const fps = (entry.job.fps ?? DEFAULT_FPS) * scale;
       const minDelta = 1000 / fps;
 
       if (entry.lastRunMs !== null) {
@@ -114,6 +144,7 @@ export class Scheduler {
         }
       }
       entry.lastRunMs = timeMs;
+      budget -= 1;
     }
   }
 }

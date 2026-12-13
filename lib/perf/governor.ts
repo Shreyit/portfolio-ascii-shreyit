@@ -5,7 +5,8 @@ export type Tier = "high" | "medium" | "low";
 const ORDER: Tier[] = ["high", "medium", "low"];
 /** Animation budget per tier (multiplies every scheduler job's fps). */
 const FPS_SCALE: Record<Tier, number> = { high: 1, medium: 0.6, low: 0.35 };
-/** A window is "slow" when its 75th-percentile frame is longer than this. */
+/** A window is "slow" when its 90th-percentile frame is longer than this:
+ *  occasional long frames are what read as stutter while scrolling. */
 const SLOW_FRAME_MS = 24;
 const WINDOW_MS = 2000;
 const STORAGE_KEY = "fx-tier";
@@ -57,8 +58,8 @@ export function startGovernor(): () => void {
       // Hidden tabs and very short windows say nothing about smoothness.
       if (!document.hidden && frames.length > 20) {
         const sorted = [...frames].sort((a, b) => a - b);
-        const p75 = sorted[Math.floor(sorted.length * 0.75)]!;
-        slowWindows = p75 > SLOW_FRAME_MS ? slowWindows + 1 : 0;
+        const p90 = sorted[Math.floor(sorted.length * 0.9)]!;
+        slowWindows = p90 > SLOW_FRAME_MS ? slowWindows + 1 : 0;
         const next = ORDER[ORDER.indexOf(tier) + 1];
         if (slowWindows >= 2 && next) {
           tier = next;

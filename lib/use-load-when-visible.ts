@@ -10,6 +10,8 @@ import { useEffect, useState, type RefObject } from "react";
 export function useLoadWhenVisible(
   ref: RefObject<HTMLElement | null>,
   threshold = 0.15,
+  /** Start this far ahead of the viewport (IntersectionObserver rootMargin). */
+  rootMargin = "0px",
 ): boolean {
   const [visible, setVisible] = useState(false);
 
@@ -21,7 +23,7 @@ export function useLoadWhenVisible(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) show();
       },
-      { threshold },
+      { threshold, rootMargin },
     );
     observer.observe(element);
     element.addEventListener("pointerenter", show);
@@ -31,7 +33,7 @@ export function useLoadWhenVisible(
       element.removeEventListener("pointerenter", show);
       element.removeEventListener("focusin", show);
     };
-  }, [ref, threshold, visible]);
+  }, [ref, threshold, rootMargin, visible]);
 
   return visible;
 }

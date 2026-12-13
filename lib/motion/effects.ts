@@ -4,6 +4,7 @@ import { startGovernor } from "@/lib/perf/governor";
 import { startCursor } from "./cursor";
 import { startQuirks } from "./quirks";
 import { startTextScramble } from "./scramble-cursor";
+import { startOffscreenPause } from "./offscreen";
 
 const REVEAL = "[data-reveal], .lab-section, .content-section > h2";
 
@@ -19,6 +20,7 @@ export async function startEffects(): Promise<() => void> {
     startGovernor(),
     startCursor(),
     startQuirks(),
+    startOffscreenPause(),
   ];
   const ctx = gsap.context(() => {
     // Reveal what is still below the fold; never hide what is on screen.
