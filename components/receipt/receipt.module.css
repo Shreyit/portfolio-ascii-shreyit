@@ -64,8 +64,9 @@
   container-type: inline-size;
 }
 
-/* Everything that must line up with the art shares its font size: 46
-   columns of a 0.6em-wide mono glyph fill the column exactly. */
+/* Everything that must line up with the art shares its font size: the
+   printer is 46 columns of a 0.6em-wide mono glyph, filling the column
+   exactly, and each art pixel is half a column (0.3em). */
 .printer,
 .slot {
   font-family: var(--font-mono);
@@ -78,79 +79,109 @@
 }
 
 .printer {
+  --shell: color-mix(in srgb, var(--fg) 20%, var(--bg));
+  --shell-hi: color-mix(in srgb, var(--fg) 30%, var(--bg));
+  --shell-lo: color-mix(in srgb, var(--fg) 12%, var(--bg));
+  --edge: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  --well: color-mix(in srgb, #000 55%, var(--bg));
+  /* The LCD and LED are backlit: the same bright inks in either theme. */
+  --lcd-bg: #141a10;
+  --led-on: #a9de6d;
+  --lcd-on: #a9de6d;
+  --busy-on: #ffbe5c;
   position: relative;
-  z-index: 2;
+  z-index: 1;
+  display: block;
   width: 46ch;
   max-width: 100%;
+  height: auto;
   margin: 0;
-  overflow: hidden;
-  line-height: 1.2;
-  color: color-mix(in srgb, var(--fg) 46%, var(--bg));
-  white-space: pre;
+  overflow: visible;
 }
 
-.stack {
-  color: color-mix(in srgb, var(--paper) 70%, var(--bg));
+.ink-shell {
+  fill: var(--shell);
 }
 
-.brand {
-  color: var(--fg);
-  font-weight: 700;
+.ink-shellHi {
+  fill: var(--shell-hi);
+}
+
+.ink-shellLo {
+  fill: var(--shell-lo);
+}
+
+.ink-edge {
+  fill: var(--edge);
+}
+
+.ink-well {
+  fill: var(--well);
+}
+
+.ink-rail {
+  fill: color-mix(in srgb, var(--fg) 48%, var(--bg));
+}
+
+.ink-slot {
+  fill: color-mix(in srgb, #000 80%, var(--bg));
+}
+
+.ink-sheet {
+  fill: var(--paper);
+}
+
+.ink-sheetEdge {
+  fill: color-mix(in srgb, var(--paper-edge) 70%, var(--ink));
+}
+
+.ink-brand {
+  fill: color-mix(in srgb, var(--fg) 78%, var(--bg));
+}
+
+.ink-key {
+  fill: color-mix(in srgb, var(--fg) 40%, var(--bg));
+}
+
+.ink-keyHi {
+  fill: color-mix(in srgb, var(--fg) 58%, var(--bg));
+}
+
+.ink-lcd {
+  fill: color-mix(in srgb, var(--lcd-on) 10%, var(--lcd-bg));
+}
+
+.ink-lcdText {
+  fill: var(--lcd-on);
+}
+
+.ink-led {
+  fill: var(--led-on);
+}
+
+.ink-cyan {
+  fill: var(--tone-sky);
+}
+
+.ink-magenta {
+  fill: var(--tone-rose);
+}
+
+.ink-yellow {
+  fill: var(--tone-amber);
+}
+
+.ink-black {
+  fill: color-mix(in srgb, var(--fg) 85%, var(--bg));
 }
 
 .led {
-  display: inline-block;
-  width: 1ch;
-  height: 1em;
-  vertical-align: -0.12em;
-  color: var(--tone-lime);
-  background: radial-gradient(
-    circle at 50% 50%,
-    currentColor 0 0.26em,
-    transparent 0.3em
-  );
-  filter: drop-shadow(0 0 3px currentColor);
+  filter: drop-shadow(0 0 1.5px var(--led-on));
   animation: blink 1.4s steps(2, jump-none) infinite;
-}
-
-.status {
-  display: inline-grid;
-}
-
-.ready,
-.busy {
-  grid-area: 1 / 1;
-}
-
-.ready {
-  color: var(--tone-lime);
 }
 
 .busy {
   visibility: hidden;
-  color: var(--accent);
-}
-
-.rail {
-  position: relative;
-  display: inline-block;
-  color: color-mix(in srgb, var(--fg) 26%, var(--bg));
-}
-
-.head {
-  position: absolute;
-  left: 0;
-  top: 0.1em;
-  bottom: 0.1em;
-  width: 1ch;
-  color: var(--bg);
-  background: var(--accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
-  opacity: 0;
-}
-
-.keys {
-  color: color-mix(in srgb, var(--fg) 62%, var(--bg));
 }
 
 @keyframes blink {
@@ -159,12 +190,14 @@
   }
 }
 
-/* The sheet leaves through the 40 columns between the printer's feet. */
+/* The sheet leaves through the 40-column output slot and lies over the
+   front of the printer: the box's top edge is the slot itself (art row 53
+   of 62, at 0.3em per art pixel). */
 .slot {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   width: 40ch;
-  margin: -0.55em 0 0 3ch;
+  margin: -2.7em 0 0 3ch;
   padding: 0 1ch 1.4em;
   overflow: hidden;
 }
@@ -535,9 +568,12 @@
     both;
 }
 
-.stage[data-print="page"] .head {
-  opacity: 1;
-  animation: sweep 0.7s steps(37, end) infinite alternate;
+.stage[data-print="page"] .carriage {
+  animation: sweep 0.7s steps(32, end) infinite alternate;
+}
+
+.stage[data-print="page"] .feedSheet {
+  animation: sink var(--feed-ms, 3s) steps(5, end) both;
 }
 
 .stage[data-print="page"] .ready,
@@ -550,9 +586,14 @@
   visibility: visible;
 }
 
+.stage[data-print="page"] .printer,
+.stage[data-print="receipt"] .printer {
+  --led-on: var(--busy-on);
+  --lcd-on: var(--busy-on);
+}
+
 .stage[data-print="page"] .led,
 .stage[data-print="receipt"] .led {
-  color: var(--accent);
   animation-duration: 0.3s;
 }
 
@@ -574,9 +615,16 @@
   }
 }
 
+/* In the SVG, px are art pixels. */
 @keyframes sweep {
   to {
-    translate: 37ch 0;
+    transform: translateX(var(--travel));
+  }
+}
+
+@keyframes sink {
+  to {
+    transform: translateY(10px);
   }
 }
 
@@ -632,4 +680,13 @@
 :global(:root[data-theme="light"]) .section {
   --paper: #fffef9;
   --paper-edge: #e9e2d0;
+}
+
+/* Light theme: a pale-grey printer, so the recesses go darker, not lighter. */
+:global(:root[data-theme="light"]) .printer {
+  --shell: color-mix(in srgb, var(--fg) 16%, var(--bg));
+  --shell-hi: color-mix(in srgb, var(--fg) 7%, var(--bg));
+  --shell-lo: color-mix(in srgb, var(--fg) 27%, var(--bg));
+  --edge: color-mix(in srgb, var(--fg) 46%, var(--bg));
+  --well: color-mix(in srgb, var(--fg) 72%, var(--bg));
 }

@@ -32,6 +32,11 @@ test("the printout and receipt are readable without JavaScript", async ({
   });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("EXPERIENCE");
+  // The printer is pixel art, idle (READY showing, PRINTING hidden).
+  const art = section.locator("svg[data-printer-art]");
+  await expect(art).toBeVisible();
+  await expect(art.locator('[data-part="ready"]')).toBeVisible();
+  await expect(art.locator('[data-part="busy"]')).toBeHidden();
   await context.close();
 });
 
@@ -51,11 +56,22 @@ test("the page feeds out once the section is in view", async ({ page }) => {
   await page.goto("/");
   const section = page.getByRole("region", SECTION);
   await section.scrollIntoViewIfNeeded();
-  await expect(section.locator("[data-receipt-stage]")).toHaveAttribute(
-    "data-print",
-    "done",
-    { timeout: 10_000 },
-  );
+  const stage = section.locator("[data-receipt-stage]");
+  // Mid-print the LCD reads PRINTING and the carriage sweeps the rail.
+  await expect(stage).toHaveAttribute("data-print", "page");
+  const art = stage.locator("svg[data-printer-art]");
+  await expect(art.locator('[data-part="busy"]')).toBeVisible();
+  await expect(art.locator('[data-part="ready"]')).toBeHidden();
+  await expect
+    .poll(() =>
+      art
+        .locator('[data-part="carriage"]')
+        .evaluate((el) => getComputedStyle(el).transform),
+    )
+    .not.toBe("none");
+  await expect(stage).toHaveAttribute("data-print", "done", {
+    timeout: 10_000,
+  });
   await expect(
     section.getByRole("button", { name: "Print receipt" }),
   ).toBeVisible();

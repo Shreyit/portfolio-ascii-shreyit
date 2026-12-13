@@ -21,58 +21,53 @@ import {
   RESUME_PDF,
   resumeMetaLine,
 } from "./resume-file";
+import { CARRIAGE_TRAVEL, printerArt, type Layer } from "./printer-art";
 import { ReceiptIsland } from "./ReceiptIsland";
 import styles from "./receipt.module.css";
 
-/** Printer art is 46 columns wide; the paper leaves through a 40-column slot. */
-const W = 46;
-const TRAY = 30;
-const RAIL = 38;
+const ART = printerArt();
 
-const sp = (n: number) => " ".repeat(Math.max(0, n));
+function Paths({ layer }: { layer: Layer }) {
+  return layer.paths.map(({ ink, d }) => (
+    <path key={ink} d={d} className={styles[`ink-${ink}`]} />
+  ));
+}
 
 /**
- * Plain ASCII only: the site's JetBrains Mono is subset to Latin, so
- * box-drawing glyphs would fall back to a font with other advance widths and
- * break the frame. Every row is exactly W columns.
+ * The inkjet as pixel art in SVG: exact in any font (the site font is
+ * subset to Latin, so block glyphs would fall back at other widths), and
+ * static without JS. The carriage, LED, LCD and top sheet are their own
+ * groups for the CSS feed states to animate.
  */
 function PrinterArt() {
-  const trayPad = (W - TRAY) / 2;
-  const label = "SS · INKJET 2027";
-  // "| " + label + gap + led + " " + status(8) + " |"
-  const gap = W - 2 - label.length - 1 - 1 - 8 - 2;
-  const keys = "[] [] [#]";
+  const style = { "--travel": `${CARRIAGE_TRAVEL}px` } as CSSProperties;
   return (
-    <pre className={styles.printer} aria-hidden="true" data-printer-art>
-      {`${sp(trayPad)}.${"-".repeat(TRAY - 2)}.${sp(trayPad)}\n`}
-      {sp(trayPad)}|<span className={styles.stack}>{":".repeat(TRAY - 2)}</span>
-      |{sp(trayPad)}
-      {"\n"}
-      {`.${"-".repeat(trayPad - 1)}'${"-".repeat(TRAY - 2)}'${"-".repeat(trayPad - 1)}.\n`}
-      {"| "}
-      <span className={styles.brand}>{label}</span>
-      {sp(gap)}
-      <span className={styles.led}> </span>{" "}
-      <span className={styles.status}>
-        <span className={styles.ready}>READY{sp(3)}</span>
-        <span className={styles.busy}>PRINTING</span>
-      </span>
-      {" |\n"}
-      {`|${sp(W - 2)}|\n`}
-      {"|  ["}
-      <span className={styles.rail}>
-        {"=".repeat(RAIL)}
-        <span className={styles.head} />
-      </span>
-      {"]  |\n"}
-      {"|  "}
-      <span className={styles.keys}>{keys}</span>
-      {sp(W - 3 - keys.length - 5)}
-      <span className={styles.keys}>( )</span>
-      {" |\n"}
-      {`|${"=".repeat(W - 2)}|\n`}
-      {`'--+${"-".repeat(W - 8)}+--'`}
-    </pre>
+    <svg
+      className={styles.printer}
+      viewBox={`0 0 ${ART.w} ${ART.h}`}
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      focusable="false"
+      data-printer-art
+      style={style}
+    >
+      <Paths layer={ART.base} />
+      <g className={styles.feedSheet} data-part="feed">
+        <Paths layer={ART.feed} />
+      </g>
+      <g className={styles.carriage} data-part="carriage">
+        <Paths layer={ART.carriage} />
+      </g>
+      <g className={styles.led} data-part="led">
+        <Paths layer={ART.led} />
+      </g>
+      <g className={styles.ready} data-part="ready">
+        <Paths layer={ART.ready} />
+      </g>
+      <g className={styles.busy} data-part="busy">
+        <Paths layer={ART.busy} />
+      </g>
+    </svg>
   );
 }
 
