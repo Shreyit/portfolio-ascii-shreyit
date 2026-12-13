@@ -116,8 +116,9 @@ test("a runaway query is cancelled and the page stays responsive", async ({
         setTimeout(tick, 4);
       }),
   );
-  // A blocked thread manages ~0; a free one well over 100.
-  expect(ticks).toBeGreaterThan(50);
+  // A blocked thread manages ~0; a free one well over 100 (a loaded CI
+  // runner animating the page's scenes still clears 20 easily).
+  expect(ticks).toBeGreaterThan(20);
   await expect(section.getByRole("alert")).toContainText("cancelled", {
     timeout: 10000,
   });

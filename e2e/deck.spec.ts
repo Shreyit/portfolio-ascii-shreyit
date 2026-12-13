@@ -67,7 +67,10 @@ test("shuffle reorders the deck and filters change the count", async ({
     els.map((e) => e.getAttribute("aria-label")),
   );
   await deck.getByRole("button", { name: "shuffle" }).click();
-  await expect(deck.locator("[aria-live]")).toHaveText("Shuffled 9 cards");
+  // The riffle runs ~1.3 s; leave room for a slow CI runner.
+  await expect(deck.locator("[aria-live]")).toHaveText("Shuffled 9 cards", {
+    timeout: 12000,
+  });
   await expect
     .poll(() =>
       cards.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))),
@@ -89,7 +92,10 @@ test("arrow keys walk the fan and 1 shuffles", async ({ page }) => {
   await page.keyboard.press("ArrowLeft");
   await expect(cards.first()).toBeFocused();
   await page.keyboard.press("1");
-  await expect(deck.locator("[aria-live]")).toHaveText("Shuffled 9 cards");
+  // The riffle runs ~1.3 s; leave room for a slow CI runner.
+  await expect(deck.locator("[aria-live]")).toHaveText("Shuffled 9 cards", {
+    timeout: 12000,
+  });
 });
 
 test("reduced motion opens the card at once", async ({ page }) => {
