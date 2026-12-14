@@ -308,10 +308,7 @@ export default function PressStage() {
     ) => {
       const pending = soundOn ? loadVoice(answer, signal) : null;
       const voice = pending
-        ? await Promise.race([
-            pending,
-            sleep(VOICE_WAIT_MS).then(() => null),
-          ])
+        ? await Promise.race([pending, sleep(VOICE_WAIT_MS).then(() => null)])
         : null;
       await sleep(earliest - performance.now());
       if (seqRef.current !== seq) return;
