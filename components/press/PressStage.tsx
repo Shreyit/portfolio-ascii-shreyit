@@ -57,7 +57,7 @@ import { AnswerBubble, LowerThird, QuestionBubble } from "./StageView";
 const APPLAUSE_MS = 2600;
 const QUESTION_BEAT_MS = 650;
 const TYPE_MS = 26;
-const VOICE_WAIT_MS = 4500;
+const VOICE_WAIT_MS = 6000;
 const EDGE = (STAGE_COLS - STAGE_NARROW_COLS) / 2;
 
 type Asker =
@@ -306,9 +306,10 @@ export default function PressStage() {
       earliest: number,
       signal: AbortSignal,
     ) => {
-      const voice = soundOn
+      const pending = soundOn ? loadVoice(answer, signal) : null;
+      const voice = pending
         ? await Promise.race([
-            loadVoice(answer, signal),
+            pending,
             sleep(VOICE_WAIT_MS).then(() => null),
           ])
         : null;
@@ -327,6 +328,21 @@ export default function PressStage() {
       if (voice && audio && !signal.aborted) {
         audio.currentTime = 0;
         void audio.play().catch(() => setSpeaking(false));
+      } else if (pending && audio) {
+        // Long answers can take Sarvam longer than the stage holds the
+        // answer: speak it when it lands, if it is still on stage.
+        void pending.then((late) => {
+          if (
+            late === null ||
+            signal.aborted ||
+            seqRef.current !== seq ||
+            !soundPreference.getSnapshot()
+          ) {
+            return;
+          }
+          audio.currentTime = 0;
+          void audio.play().catch(() => setSpeaking(false));
+        });
       }
     },
     [loadVoice, soundOn],
