@@ -32,7 +32,7 @@ export const PRESS_QA: readonly PressQa[] = [
     topic: "current internship",
     question: "Where are you interning right now?",
     answer:
-      "I'm a Research & Analysis Intern at CyreneAI, working remotely since December 2026. Before that I was an AI Engineer Intern at AI DataCraftTech in Gurugram from May to December 2026, where I built an NCERT-grounded RAG video pipeline and a real-time multilingual voice tutor with Deepgram, OpenAI and Sarvam AI.",
+      "I'm a Research & Analysis Intern at CyreneAI, working remotely since December 2026. Before that I was an AI Engineer Intern at AI DataCraftTech in Gurugram (May to December 2026) and built an NCERT-grounded RAG video pipeline and a real-time multilingual voice tutor with Deepgram, OpenAI and Sarvam AI.",
   },
   {
     id: "nyc-taxi",
