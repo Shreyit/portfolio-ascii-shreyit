@@ -39,7 +39,7 @@ export const PRESS_QA: readonly PressQa[] = [
     topic: "NYC taxi ML",
     question: "Tell us about the NYC taxi model.",
     answer:
-      "It's a two-stage LightGBM pipeline: it predicts 2025 NYC taxi trip duration from pre-trip information, then the metered fare, trained on about 45 million clean trips. On the held-out Nov-Dec test set it reached an MAE of 4.63 minutes for duration and $5.04 for fare.",
+      "It's a two-stage LightGBM pipeline: it predicts 2025 NYC taxi trip duration from pre-trip information, then the metered fare, built from about 45 million clean trips. On the held-out Nov-Dec test set it reached an MAE of 4.63 minutes for duration and $5.04 for fare.",
   },
   {
     id: "nainital",
