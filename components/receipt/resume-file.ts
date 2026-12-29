@@ -13,7 +13,7 @@ export const RESUME_UPDATED = "Dec 2026";
  * File size as shown to visitors (e.g. "212 KB"). Null until the PDF is
  * actually in public/, so the meta line never quotes a made-up size.
  */
-export const RESUME_SIZE: string | null = null;
+export const RESUME_SIZE: string | null = "237 KB";
 
 /** "PDF · 1 page · <size> · updated Dec 2026" (size skipped while unknown). */
 export function resumeMetaLine(): string {

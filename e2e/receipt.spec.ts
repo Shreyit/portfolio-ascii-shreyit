@@ -15,8 +15,8 @@ test("the printout and receipt are readable without JavaScript", async ({
   await expect(receipt).toBeVisible();
   for (const text of [
     "ROLE",
-    "AI Engineer Intern",
-    "AI DataCraftTech",
+    "Research & Analysis Intern",
+    "CyreneAI",
     "CGPA",
     "8.1",
     "TISS Mumbai",

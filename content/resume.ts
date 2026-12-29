@@ -43,11 +43,23 @@ export const education: Education[] = [
 
 export const experience: Experience[] = [
   {
+    slug: "research-analysis-intern-cyreneai",
+    role: "Research & Analysis Intern",
+    organisation: "CyreneAI",
+    location: "Remote",
+    period: { start: "2026-12", end: null },
+    highlights: [
+      "Researched data security and encryption methods to keep users’ health data private.",
+      "Built a prototype data pipeline that securely collects, stores and analyses smart-ring health data.",
+    ],
+    needsReview: false,
+  },
+  {
     slug: "ai-engineer-intern-aidatacrafttech",
     role: "AI Engineer Intern",
     organisation: "AI DataCraftTech",
     location: "Gurugram, Haryana",
-    period: { start: "2026-05", end: null },
+    period: { start: "2026-05", end: "2026-12" },
     highlights: [
       "Built an AI video-generation pipeline using OpenAI, grounded in NCERT content (class 6–12) via RAG.",
       "Built a real-time multilingual AI voice tutor using Deepgram, OpenAI and Sarvam AI over WebSocket.",
